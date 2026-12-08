@@ -28,24 +28,24 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
     swatch: [Color(0xFFF6FBF7), Color(0xFFFFFFFF), Color(0xFF2E7D6B)],
   ),
   AppThemeId.sonosToday: AppThemeInfo(
-    name: 'Sonos today',
+    name: 'Modern',
     description:
         'Inspired by the current Sonos app: warm neutrals, pill buttons',
     swatch: [Color(0xFFF3EFE8), Color(0xFFFFFFFF), Color(0xFF1A1A1A)],
   ),
   AppThemeId.sonosS2: AppThemeInfo(
-    name: 'Sonos S2',
+    name: 'S2',
     description: 'Inspired by the 2020–2024 Sonos app: black and white',
     swatch: [Color(0xFF000000), Color(0xFF1C1C1C), Color(0xFFFFFFFF)],
     darkOnly: true,
   ),
   AppThemeId.sonosClassic: AppThemeInfo(
-    name: 'Sonos classic',
+    name: 'Classic',
     description: 'Inspired by the older Sonos Controller: grey with amber',
     swatch: [Color(0xFF2B2B2B), Color(0xFF3A3A3A), Color(0xFFF2A33A)],
   ),
   AppThemeId.spotify: AppThemeInfo(
-    name: 'Spotify style',
+    name: 'Sonsify',
     description: 'Inspired by the Spotify app: near-black with green',
     swatch: [Color(0xFF121212), Color(0xFF1F1F1F), Color(0xFF1ED760)],
     darkOnly: true,

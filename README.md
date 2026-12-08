@@ -15,9 +15,9 @@ Runs on **Linux desktop** and **Android** (iOS planned).
 </p>
 <p>
   <img src="docs/screenshots/settings.png" width="200" alt="Settings">
-  <img src="docs/screenshots/theme-sonos-today.png" width="200" alt="Sonos today theme">
-  <img src="docs/screenshots/theme-sonos-classic.png" width="200" alt="Sonos classic theme">
-  <img src="docs/screenshots/theme-spotify.png" width="200" alt="Spotify style theme">
+  <img src="docs/screenshots/theme-modern.png" width="200" alt="Modern theme">
+  <img src="docs/screenshots/theme-classic.png" width="200" alt="Classic theme">
+  <img src="docs/screenshots/theme-sonsify.png" width="200" alt="Sonsify theme">
 </p>
 
 The screenshots show made-up demo rooms and tracks.
@@ -42,7 +42,7 @@ The screenshots show made-up demo rooms and tracks.
 - **Spotify links without logging in**: share a playlist, album or song from
   the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and
   pick the group to play it on.
-- **Themes**: Sonso, Sonos today, Sonos S2, Sonos classic and Spotify style,
+- **Themes**: Sonso, Modern, S2, Classic and Sonsify,
   each in light or dark where it makes sense (Settings, the gear icon).
 - **App version** is shown in Settings and at the bottom of the speaker info page.
 

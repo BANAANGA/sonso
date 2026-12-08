@@ -78,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sonso 9.9.9 (build 42)'), findsOneWidget);
 
-    await tester.tap(find.text('Spotify style'));
+    await tester.tap(find.text('Sonsify'));
     await tester.pumpAndSettle();
     expect(settings.theme, AppThemeId.spotify);
     expect(find.text('This theme is always dark'), findsOneWidget);

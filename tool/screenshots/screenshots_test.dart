@@ -277,29 +277,29 @@ void main() {
     final c = demoController();
     await _shoot(
       t,
-      'theme-sonos-today',
+      'theme-modern',
       AppThemeId.sonosToday,
       Brightness.light,
       HomePage(controller: c, settings: AppSettings()),
     );
   });
 
-  testWidgets('home in Spotify style', (t) async {
+  testWidgets('home in Sonsify style', (t) async {
     final c = demoController();
     await _shoot(
       t,
-      'theme-spotify',
+      'theme-sonsify',
       AppThemeId.spotify,
       Brightness.dark,
       HomePage(controller: c, settings: AppSettings()),
     );
   });
 
-  testWidgets('home in Sonos classic style', (t) async {
+  testWidgets('home in Classic style', (t) async {
     final c = demoController();
     await _shoot(
       t,
-      'theme-sonos-classic',
+      'theme-classic',
       AppThemeId.sonosClassic,
       Brightness.dark,
       HomePage(controller: c, settings: AppSettings()),
