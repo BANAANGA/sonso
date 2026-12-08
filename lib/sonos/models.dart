@@ -1,5 +1,9 @@
 class SonosSpeaker {
-  const SonosSpeaker({required this.uuid, required this.name, required this.ip});
+  const SonosSpeaker({
+    required this.uuid,
+    required this.name,
+    required this.ip,
+  });
   final String uuid;
   final String name;
   final String ip;
@@ -35,9 +39,10 @@ class SonosGroup {
   /// Visible members, coordinator first.
   final List<SonosSpeaker> members;
 
-  SonosSpeaker get coordinator =>
-      members.firstWhere((m) => m.uuid == coordinatorUuid,
-          orElse: () => members.first);
+  SonosSpeaker get coordinator => members.firstWhere(
+    (m) => m.uuid == coordinatorUuid,
+    orElse: () => members.first,
+  );
 
   /// "Kitchen" or "Kitchen + 2".
   String get label => members.length == 1

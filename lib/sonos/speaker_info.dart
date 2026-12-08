@@ -56,10 +56,10 @@ class SpeakerInfo {
 String signalLabel(int v) => v >= 40
     ? 'Strong'
     : v >= 25
-        ? 'Good'
-        : v >= 10
-            ? 'Weak'
-            : 'Poor';
+    ? 'Good'
+    : v >= 10
+    ? 'Weak'
+    : 'Poor';
 
 /// True when two MAC addresses belong to the same device. Sonos radios report
 /// variants of the device MAC (first byte or last byte changed), so only the
@@ -170,8 +170,8 @@ void parseRadioStatus(String text, SpeakerInfo info) {
   }
   info.peers = [
     for (final m in RegExp(
-            r'Node ([0-9A-Fa-f:]{17}) - FROM (\d+)(?:\s+\d+)* : TO (\d+)')
-        .allMatches(text))
+      r'Node ([0-9A-Fa-f:]{17}) - FROM (\d+)(?:\s+\d+)* : TO (\d+)',
+    ).allMatches(text))
       PeerSignal(
         mac: m.group(1)!,
         from: int.parse(m.group(2)!),
@@ -184,16 +184,19 @@ void parseRadioStatus(String text, SpeakerInfo info) {
 /// interfaces into br0; the busiest non-bridge one is the real link.
 void parseInterfaces(String text, SpeakerInfo info) {
   final plain = text.replaceAll(RegExp(r'<[^>]*>'), ' ');
-  final blocks = RegExp(r'^\s*(\w+)\s+Link encap[\s\S]*?(?=^\s*\w+\s+Link encap|\Z)',
-          multiLine: true)
-      .allMatches(plain);
+  final blocks = RegExp(
+    r'^\s*(\w+)\s+Link encap[\s\S]*?(?=^\s*\w+\s+Link encap|\Z)',
+    multiLine: true,
+  ).allMatches(plain);
   String? busiest;
   var most = 0;
   for (final b in blocks) {
     final name = b.group(1)!;
     if (name == 'br0' || name == 'lo') continue;
-    final rx = int.tryParse(
-            RegExp(r'RX bytes:(\d+)').firstMatch(b.group(0)!)?.group(1) ?? '') ??
+    final rx =
+        int.tryParse(
+          RegExp(r'RX bytes:(\d+)').firstMatch(b.group(0)!)?.group(1) ?? '',
+        ) ??
         0;
     if (rx > most) {
       most = rx;

@@ -120,7 +120,8 @@ class SonosController extends ChangeNotifier {
         _knownIps.addAll(g.members.map((m) => m.ip));
       }
       states.removeWhere(
-          (uuid, _) => !groups.any((g) => g.coordinatorUuid == uuid));
+        (uuid, _) => !groups.any((g) => g.coordinatorUuid == uuid),
+      );
       await Future.wait(groups.map(_refreshGroup));
       notifyListeners();
     } finally {
@@ -141,16 +142,22 @@ class SonosController extends ChangeNotifier {
         s.playState = results[0] as PlayState;
       }
       s.track = results[1] as TrackInfo?;
-      if (!_held('gvol:${g.coordinatorUuid}')) s.groupVolume = results[2] as int;
+      if (!_held('gvol:${g.coordinatorUuid}')) {
+        s.groupVolume = results[2] as int;
+      }
 
-      await Future.wait(g.members.map((m) async {
-        final vm = await Future.wait(
-            [SonosApi.getVolume(m.ip), SonosApi.getMute(m.ip)]);
-        if (!_held('vol:${m.uuid}') && !_held('gvol:${g.coordinatorUuid}')) {
-          s.volumes[m.uuid] = vm[0] as int;
-        }
-        if (!_held('mute:${m.uuid}')) s.muted[m.uuid] = vm[1] as bool;
-      }));
+      await Future.wait(
+        g.members.map((m) async {
+          final vm = await Future.wait([
+            SonosApi.getVolume(m.ip),
+            SonosApi.getMute(m.ip),
+          ]);
+          if (!_held('vol:${m.uuid}') && !_held('gvol:${g.coordinatorUuid}')) {
+            s.volumes[m.uuid] = vm[0] as int;
+          }
+          if (!_held('mute:${m.uuid}')) s.muted[m.uuid] = vm[1] as bool;
+        }),
+      );
     } catch (_) {
       // One slow speaker shouldn't break the whole refresh.
     }
@@ -176,14 +183,17 @@ class SonosController extends ChangeNotifier {
 
   Future<void> togglePlay(SonosGroup g) async {
     final s = stateOf(g);
-    final playing = s.playState == PlayState.playing ||
+    final playing =
+        s.playState == PlayState.playing ||
         s.playState == PlayState.transitioning;
     s.playState = playing ? PlayState.paused : PlayState.playing;
     _touch('play:${g.coordinatorUuid}');
     notifyListeners();
-    await _run(() => playing
-        ? SonosApi.pause(g.coordinator.ip)
-        : SonosApi.play(g.coordinator.ip));
+    await _run(
+      () => playing
+          ? SonosApi.pause(g.coordinator.ip)
+          : SonosApi.play(g.coordinator.ip),
+    );
   }
 
   Future<void> next(SonosGroup g) async {
@@ -202,8 +212,10 @@ class SonosController extends ChangeNotifier {
     stateOf(g).volumes[sp.uuid] = volume;
     _touch('vol:${sp.uuid}');
     notifyListeners();
-    _throttle('vol:${sp.uuid}',
-        () => _run(() => SonosApi.setVolume(sp.ip, volume)));
+    _throttle(
+      'vol:${sp.uuid}',
+      () => _run(() => SonosApi.setVolume(sp.ip, volume)),
+    );
   }
 
   Future<void> beginGroupVolumeChange(SonosGroup g) =>
@@ -213,8 +225,10 @@ class SonosController extends ChangeNotifier {
     stateOf(g).groupVolume = volume;
     _touch('gvol:${g.coordinatorUuid}');
     notifyListeners();
-    _throttle('gvol:${g.coordinatorUuid}',
-        () => _run(() => SonosApi.setGroupVolume(g.coordinator.ip, volume)));
+    _throttle(
+      'gvol:${g.coordinatorUuid}',
+      () => _run(() => SonosApi.setGroupVolume(g.coordinator.ip, volume)),
+    );
   }
 
   Future<void> toggleMute(SonosGroup g, SonosSpeaker sp) async {
@@ -233,7 +247,10 @@ class SonosController extends ChangeNotifier {
 
   /// Makes [memberUuids] exactly the speakers in [group]. The group's
   /// coordinator always stays. Speakers removed from the group play alone.
-  Future<void> setGroupMembers(SonosGroup group, Set<String> memberUuids) async {
+  Future<void> setGroupMembers(
+    SonosGroup group,
+    Set<String> memberUuids,
+  ) async {
     busy = true;
     notifyListeners();
     final coordinator = group.coordinatorUuid;

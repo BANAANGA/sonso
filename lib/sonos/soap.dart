@@ -4,9 +4,14 @@ import 'package:xml/xml.dart';
 /// A UPnP service on a Sonos speaker (port 1400).
 enum SonosService {
   avTransport('AVTransport', '/MediaRenderer/AVTransport/Control'),
-  renderingControl('RenderingControl', '/MediaRenderer/RenderingControl/Control'),
+  renderingControl(
+    'RenderingControl',
+    '/MediaRenderer/RenderingControl/Control',
+  ),
   groupRenderingControl(
-      'GroupRenderingControl', '/MediaRenderer/GroupRenderingControl/Control'),
+    'GroupRenderingControl',
+    '/MediaRenderer/GroupRenderingControl/Control',
+  ),
   zoneGroupTopology('ZoneGroupTopology', '/ZoneGroupTopology/Control'),
   contentDirectory('ContentDirectory', '/MediaServer/ContentDirectory/Control');
 
@@ -51,7 +56,8 @@ Future<Map<String, String>> soapCall(
   final argXml = args.entries
       .map((e) => '<${e.key}>${xmlEscape(e.value.toString())}</${e.key}>')
       .join();
-  final body = '<?xml version="1.0" encoding="utf-8"?>'
+  final body =
+      '<?xml version="1.0" encoding="utf-8"?>'
       '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
       's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
       '<s:Body><u:$action xmlns:u="$urn">$argXml</u:$action></s:Body>'
@@ -73,10 +79,11 @@ Future<Map<String, String>> soapCall(
   }
 
   final doc = XmlDocument.parse(res.body);
-  final response = doc.descendants
-      .whereType<XmlElement>()
-      .firstWhere((e) => e.localName == '${action}Response');
+  final response = doc.descendants.whereType<XmlElement>().firstWhere(
+    (e) => e.localName == '${action}Response',
+  );
   return {
-    for (final child in response.childElements) child.localName: child.innerText,
+    for (final child in response.childElements)
+      child.localName: child.innerText,
   };
 }

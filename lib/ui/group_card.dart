@@ -14,7 +14,8 @@ class GroupCard extends StatelessWidget {
     final theme = Theme.of(context);
     final s = controller.stateOf(group);
     final playing =
-        s.playState == PlayState.playing || s.playState == PlayState.transitioning;
+        s.playState == PlayState.playing ||
+        s.playState == PlayState.transitioning;
     final track = s.track;
     final single = group.members.length == 1;
     final solo = group.coordinator;
@@ -23,110 +24,138 @@ class GroupCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            _AlbumArt(url: track?.artUrl, playing: playing),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(group.label,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(
-                  track?.title.isNotEmpty == true ? track!.title : 'Nothing playing',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                if (track?.artist.isNotEmpty == true)
-                  Text(track!.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              ]),
-            ),
-            IconButton(
-              tooltip: 'Group speakers',
-              icon: const Icon(Icons.speaker_group_outlined),
-              onPressed: controller.busy
-                  ? null
-                  : () => showGroupSheet(context, controller, group),
-            ),
-          ]),
-          const SizedBox(height: 8),
-          Row(children: [
-            IconButton(
-              tooltip: 'Previous',
-              icon: const Icon(Icons.skip_previous),
-              onPressed: () => controller.previous(group),
-            ),
-            IconButton.filled(
-              tooltip: playing ? 'Pause' : 'Play',
-              iconSize: 28,
-              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-              onPressed: () => controller.togglePlay(group),
-            ),
-            IconButton(
-              tooltip: 'Next',
-              icon: const Icon(Icons.skip_next),
-              onPressed: () => controller.next(group),
-            ),
-            const SizedBox(width: 4),
-            if (single)
-              _MuteButton(
-                muted: s.muted[solo.uuid] ?? false,
-                onPressed: () => controller.toggleMute(group, solo),
-              )
-            else
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Icon(Icons.volume_up, size: 20),
-              ),
-            Expanded(
-              child: single
-                  ? _VolumeSlider(
-                      value: s.volumes[solo.uuid] ?? s.groupVolume,
-                      onChanged: (v) => controller.setSpeakerVolume(group, solo, v),
-                    )
-                  : _VolumeSlider(
-                      value: s.groupVolume,
-                      onChangeStart: () => controller.beginGroupVolumeChange(group),
-                      onChanged: (v) => controller.setGroupVolume(group, v),
-                    ),
-            ),
-          ]),
-          if (!single)
-            Theme(
-              data: theme.copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                tilePadding: const EdgeInsets.only(right: 8),
-                title: Text('${group.members.length} speakers',
-                    style: theme.textTheme.bodyMedium),
-                children: [
-                  for (final m in group.members)
-                    Row(children: [
-                      SizedBox(
-                        width: 110,
-                        child: Text(m.name,
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                      _MuteButton(
-                        muted: s.muted[m.uuid] ?? false,
-                        onPressed: () => controller.toggleMute(group, m),
-                      ),
-                      Expanded(
-                        child: _VolumeSlider(
-                          value: s.volumes[m.uuid] ?? 0,
-                          onChanged: (v) => controller.setSpeakerVolume(group, m, v),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _AlbumArt(url: track?.artUrl, playing: playing),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.label,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ]),
-                ],
-              ),
+                      const SizedBox(height: 2),
+                      Text(
+                        track?.title.isNotEmpty == true
+                            ? track!.title
+                            : 'Nothing playing',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      if (track?.artist.isNotEmpty == true)
+                        Text(
+                          track!.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Group speakers',
+                  icon: const Icon(Icons.speaker_group_outlined),
+                  onPressed: controller.busy
+                      ? null
+                      : () => showGroupSheet(context, controller, group),
+                ),
+              ],
             ),
-        ]),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Previous',
+                  icon: const Icon(Icons.skip_previous),
+                  onPressed: () => controller.previous(group),
+                ),
+                IconButton.filled(
+                  tooltip: playing ? 'Pause' : 'Play',
+                  iconSize: 28,
+                  icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                  onPressed: () => controller.togglePlay(group),
+                ),
+                IconButton(
+                  tooltip: 'Next',
+                  icon: const Icon(Icons.skip_next),
+                  onPressed: () => controller.next(group),
+                ),
+                const SizedBox(width: 4),
+                if (single)
+                  _MuteButton(
+                    muted: s.muted[solo.uuid] ?? false,
+                    onPressed: () => controller.toggleMute(group, solo),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Icon(Icons.volume_up, size: 20),
+                  ),
+                Expanded(
+                  child: single
+                      ? _VolumeSlider(
+                          value: s.volumes[solo.uuid] ?? s.groupVolume,
+                          onChanged: (v) =>
+                              controller.setSpeakerVolume(group, solo, v),
+                        )
+                      : _VolumeSlider(
+                          value: s.groupVolume,
+                          onChangeStart: () =>
+                              controller.beginGroupVolumeChange(group),
+                          onChanged: (v) => controller.setGroupVolume(group, v),
+                        ),
+                ),
+              ],
+            ),
+            if (!single)
+              Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: const EdgeInsets.only(right: 8),
+                  title: Text(
+                    '${group.members.length} speakers',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  children: [
+                    for (final m in group.members)
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 110,
+                            child: Text(
+                              m.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          _MuteButton(
+                            muted: s.muted[m.uuid] ?? false,
+                            onPressed: () => controller.toggleMute(group, m),
+                          ),
+                          Expanded(
+                            child: _VolumeSlider(
+                              value: s.volumes[m.uuid] ?? 0,
+                              onChanged: (v) =>
+                                  controller.setSpeakerVolume(group, m, v),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -142,8 +171,10 @@ class _AlbumArt extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final placeholder = Container(
       color: scheme.surfaceContainerHighest,
-      child: Icon(playing ? Icons.graphic_eq : Icons.music_note,
-          color: scheme.onSurfaceVariant),
+      child: Icon(
+        playing ? Icons.graphic_eq : Icons.music_note,
+        color: scheme.onSurfaceVariant,
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
@@ -169,11 +200,11 @@ class _MuteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: muted ? 'Unmute' : 'Mute',
-        icon: Icon(muted ? Icons.volume_off : Icons.volume_up, size: 20),
-        color: muted ? Theme.of(context).colorScheme.error : null,
-        onPressed: onPressed,
-      );
+    tooltip: muted ? 'Unmute' : 'Mute',
+    icon: Icon(muted ? Icons.volume_off : Icons.volume_up, size: 20),
+    color: muted ? Theme.of(context).colorScheme.error : null,
+    onPressed: onPressed,
+  );
 }
 
 class _VolumeSlider extends StatelessWidget {
@@ -187,18 +218,20 @@ class _VolumeSlider extends StatelessWidget {
   final VoidCallback? onChangeStart;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(
-          child: Slider(
-            value: value.clamp(0, 100).toDouble(),
-            max: 100,
-            onChangeStart: onChangeStart == null ? null : (_) => onChangeStart!(),
-            onChanged: (v) => onChanged(v.round()),
-          ),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Slider(
+          value: value.clamp(0, 100).toDouble(),
+          max: 100,
+          onChangeStart: onChangeStart == null ? null : (_) => onChangeStart!(),
+          onChanged: (v) => onChanged(v.round()),
         ),
-        SizedBox(
-          width: 28,
-          child: Text('$value', style: Theme.of(context).textTheme.bodySmall),
-        ),
-      ]);
+      ),
+      SizedBox(
+        width: 28,
+        child: Text('$value', style: Theme.of(context).textTheme.bodySmall),
+      ),
+    ],
+  );
 }

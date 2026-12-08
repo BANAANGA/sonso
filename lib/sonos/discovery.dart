@@ -11,7 +11,8 @@ Future<Set<String>> discoverSonos({
   final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
   socket.multicastHops = 4;
 
-  const search = 'M-SEARCH * HTTP/1.1\r\n'
+  const search =
+      'M-SEARCH * HTTP/1.1\r\n'
       'HOST: 239.255.255.250:1900\r\n'
       'MAN: "ssdp:discover"\r\n'
       'MX: 1\r\n'

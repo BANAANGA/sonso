@@ -23,8 +23,11 @@ class HomePage extends StatelessWidget {
                 icon: const Icon(Icons.info_outline),
                 onPressed: c.devices.isEmpty
                     ? null
-                    : () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => SpeakersInfoPage(controller: c))),
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SpeakersInfoPage(controller: c),
+                        ),
+                      ),
               ),
               if (c.groups.any((g) => g.members.length > 1))
                 IconButton(
@@ -55,51 +58,66 @@ class HomePage extends StatelessWidget {
     if (c.groups.isEmpty) {
       if (c.discovering) {
         return const Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Looking for speakers…'),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Looking for speakers…'),
+            ],
+          ),
         );
       }
-      return _EmptyState(controller: c);
+      return SafeArea(child: _EmptyState(controller: c));
     }
 
-    return Column(children: [
-      if (c.error != null)
-        MaterialBanner(
-          content: Text(c.error!),
-          actions: [TextButton(onPressed: c.refresh, child: const Text('Retry'))],
+    return Column(
+      children: [
+        if (c.error != null)
+          MaterialBanner(
+            content: Text(c.error!),
+            actions: [
+              TextButton(onPressed: c.refresh, child: const Text('Retry')),
+            ],
+          ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: c.refresh,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // 8px margin plus room for system bars and camera cutouts: Android 15+
+                // draws apps edge to edge, behind the navigation bar.
+                final pad =
+                    const EdgeInsets.all(8) + MediaQuery.paddingOf(context);
+                final columns = (box.maxWidth / 440).floor().clamp(1, 4);
+                final width =
+                    (box.maxWidth - pad.horizontal - (columns - 1) * 12) /
+                    columns;
+                return SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: pad,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final g in c.groups)
+                        SizedBox(
+                          width: width,
+                          child: GroupCard(
+                            key: ValueKey(g.coordinatorUuid),
+                            controller: c,
+                            group: g,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
         ),
-      Expanded(
-        child: RefreshIndicator(
-          onRefresh: c.refresh,
-          child: LayoutBuilder(builder: (context, box) {
-            final columns = (box.maxWidth / 440).floor().clamp(1, 4);
-            final width = (box.maxWidth - 16 - (columns - 1) * 12) / columns;
-            return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(8),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final g in c.groups)
-                    SizedBox(
-                      width: width,
-                      child: GroupCard(
-                        key: ValueKey(g.coordinatorUuid),
-                        controller: c,
-                        group: g,
-                      ),
-                    ),
-                ],
-              ),
-            );
-          }),
-        ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -135,36 +153,43 @@ class _EmptyStateState extends State<_EmptyState> {
         constraints: const BoxConstraints(maxWidth: 360),
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.speaker_outlined, size: 56),
-            const SizedBox(height: 12),
-            Text(widget.controller.error ?? 'No speakers found',
-                textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            const Text(
-              'Make sure this device is on the same Wi-Fi as your Sonos system.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: widget.controller.discover,
-              icon: const Icon(Icons.search),
-              label: const Text('Search again'),
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _ip,
-              decoration: InputDecoration(
-                labelText: 'Or enter a speaker IP address',
-                hintText: '192.168.1.20',
-                errorText: _ipError,
-                suffixIcon: IconButton(
-                    icon: const Icon(Icons.arrow_forward), onPressed: _connect),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.speaker_outlined, size: 56),
+              const SizedBox(height: 12),
+              Text(
+                widget.controller.error ?? 'No speakers found',
+                textAlign: TextAlign.center,
               ),
-              keyboardType: TextInputType.url,
-              onSubmitted: (_) => _connect(),
-            ),
-          ]),
+              const SizedBox(height: 8),
+              const Text(
+                'Make sure this device is on the same Wi-Fi as your Sonos system.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: widget.controller.discover,
+                icon: const Icon(Icons.search),
+                label: const Text('Search again'),
+              ),
+              const SizedBox(height: 24),
+              TextField(
+                controller: _ip,
+                decoration: InputDecoration(
+                  labelText: 'Or enter a speaker IP address',
+                  hintText: '192.168.1.20',
+                  errorText: _ipError,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.arrow_forward),
+                    onPressed: _connect,
+                  ),
+                ),
+                keyboardType: TextInputType.url,
+                onSubmitted: (_) => _connect(),
+              ),
+            ],
+          ),
         ),
       ),
     );
