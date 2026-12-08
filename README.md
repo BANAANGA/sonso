@@ -27,15 +27,56 @@ Sonos does not report a speaker's signal strength to your router, so the
 signal values shown are between Sonos devices. Speakers that use a second
 Wi-Fi chip (such as the Beam) don't report radio details at all.
 
-## Install on Android
+## Install
 
-Signed APKs are published on the [Releases](https://github.com/BANAANGA/sonso/releases) page.
+Your phone or PC must be on the same network as your Sonos speakers.
 
-With [Obtainium](https://github.com/ImranR98/Obtainium): tap **Add App**, enter
-`https://github.com/BANAANGA/sonso`, and tap **Add**. Obtainium picks the APK for
-your phone's CPU and keeps the app up to date.
+### Android, with Obtainium (recommended)
 
-Your phone must be on the same Wi-Fi network as your Sonos speakers.
+[Obtainium](https://github.com/ImranR98/Obtainium) installs Sonso straight from
+this repo's releases and keeps it up to date.
+
+**[➜ Add Sonso to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22net.sonso.sonso%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBANAANGA%2Fsonso%22%2C%22author%22%3A%22BANAANGA%22%2C%22name%22%3A%22Sonso%22%7D)**
+(open this link on your phone)
+
+Or add it by hand:
+
+1. Install Obtainium (from its [releases page](https://github.com/ImranR98/Obtainium/releases) or F-Droid).
+2. In Obtainium, tap **Add App**.
+3. Paste `https://github.com/BANAANGA/sonso` as the source URL and tap **Add**.
+4. Tap **Install**. Obtainium picks the right APK for your phone's CPU.
+
+### Android, manual
+
+Download the APK for your phone from the
+[latest release](https://github.com/BANAANGA/sonso/releases/latest) and open it.
+Most current phones need `arm64-v8a`.
+
+### CachyOS / Arch Linux (and other x86_64 distros)
+
+Install the GTK 3 runtime if you don't have it (most desktops do):
+
+```bash
+sudo pacman -S --needed gtk3
+```
+
+Then install or update Sonso for your user (no root needed):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash
+```
+
+This puts the app in `~/.local/share/sonso`, adds a `sonso` command in
+`~/.local/bin`, and adds Sonso to your app menu. Run the same command again to
+update. To remove it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash -s -- --uninstall
+```
+
+Prefer to do it by hand? Download `sonso-<version>-linux-x64.tar.gz` from the
+[latest release](https://github.com/BANAANGA/sonso/releases/latest), extract it
+anywhere, and run `./sonso`.
 
 ## Making a release
 
