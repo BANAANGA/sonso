@@ -1,0 +1,303 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'discovery.dart';
+import 'models.dart';
+import 'sonos_api.dart';
+
+/// App-wide Sonos state: finds speakers, polls their state, and sends commands.
+class SonosController extends ChangeNotifier {
+  SonosController({this.pollInterval = const Duration(seconds: 3)});
+
+  final Duration pollInterval;
+
+  final Set<String> _knownIps = {};
+  List<SonosGroup> groups = [];
+
+  /// Every physical device, hidden ones (sub, surrounds, stereo pair) included.
+  List<SonosDevice> devices = [];
+
+  /// Live state per group, keyed by coordinator uuid.
+  final Map<String, GroupState> states = {};
+
+  bool discovering = false;
+  bool busy = false;
+  String? error;
+
+  Timer? _poller;
+  bool _polling = false;
+
+  /// Values the user just changed are not overwritten by polls for a moment,
+  /// so sliders don't jump back while Sonos catches up.
+  final Map<String, DateTime> _userTouched = {};
+  static const _touchHold = Duration(seconds: 3);
+
+  final Map<String, _Throttle> _throttles = {};
+
+  List<SonosSpeaker> get allSpeakers {
+    final list = [for (final g in groups) ...g.members];
+    list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return list;
+  }
+
+  GroupState stateOf(SonosGroup g) =>
+      states.putIfAbsent(g.coordinatorUuid, GroupState.new);
+
+  // ---------------- Lifecycle ----------------
+
+  Future<void> start() async {
+    await discover();
+    _poller?.cancel();
+    _poller = Timer.periodic(pollInterval, (_) => refresh());
+  }
+
+  @override
+  void dispose() {
+    _poller?.cancel();
+    for (final t in _throttles.values) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
+  Future<void> discover() async {
+    discovering = true;
+    error = null;
+    notifyListeners();
+    try {
+      _knownIps.addAll(await discoverSonos());
+      if (_knownIps.isEmpty) {
+        error = 'No Sonos speakers found on this network.';
+      }
+      await refresh();
+    } catch (e) {
+      error = 'Discovery failed: $e';
+    } finally {
+      discovering = false;
+      notifyListeners();
+    }
+  }
+
+  /// Adds a speaker by IP address, for networks where discovery is blocked.
+  Future<bool> addManualIp(String ip) async {
+    try {
+      final g = await SonosApi.getGroups(ip.trim());
+      if (g.isEmpty) return false;
+      _knownIps.add(ip.trim());
+      error = null;
+      await refresh();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ---------------- Polling ----------------
+
+  Future<void> refresh() async {
+    if (_polling || _knownIps.isEmpty) return;
+    _polling = true;
+    try {
+      ({List<SonosGroup> groups, List<SonosDevice> devices})? fresh;
+      for (final ip in _knownIps.toList()) {
+        try {
+          fresh = await SonosApi.getTopology(ip);
+          break;
+        } catch (_) {
+          // Speaker unreachable (asleep, unplugged): try the next one.
+        }
+      }
+      if (fresh == null) {
+        error = 'Lost contact with your speakers.';
+        notifyListeners();
+        return;
+      }
+      error = null;
+      groups = fresh.groups;
+      devices = fresh.devices;
+      for (final g in groups) {
+        _knownIps.addAll(g.members.map((m) => m.ip));
+      }
+      states.removeWhere(
+          (uuid, _) => !groups.any((g) => g.coordinatorUuid == uuid));
+      await Future.wait(groups.map(_refreshGroup));
+      notifyListeners();
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _refreshGroup(SonosGroup g) async {
+    final s = stateOf(g);
+    final ip = g.coordinator.ip;
+    try {
+      final results = await Future.wait([
+        SonosApi.getPlayState(ip),
+        SonosApi.getTrack(ip),
+        SonosApi.getGroupVolume(ip),
+      ]);
+      if (!_held('play:${g.coordinatorUuid}')) {
+        s.playState = results[0] as PlayState;
+      }
+      s.track = results[1] as TrackInfo?;
+      if (!_held('gvol:${g.coordinatorUuid}')) s.groupVolume = results[2] as int;
+
+      await Future.wait(g.members.map((m) async {
+        final vm = await Future.wait(
+            [SonosApi.getVolume(m.ip), SonosApi.getMute(m.ip)]);
+        if (!_held('vol:${m.uuid}') && !_held('gvol:${g.coordinatorUuid}')) {
+          s.volumes[m.uuid] = vm[0] as int;
+        }
+        if (!_held('mute:${m.uuid}')) s.muted[m.uuid] = vm[1] as bool;
+      }));
+    } catch (_) {
+      // One slow speaker shouldn't break the whole refresh.
+    }
+  }
+
+  bool _held(String key) {
+    final t = _userTouched[key];
+    return t != null && DateTime.now().difference(t) < _touchHold;
+  }
+
+  void _touch(String key) => _userTouched[key] = DateTime.now();
+
+  Future<void> _run(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      error = 'Command failed: $e';
+      notifyListeners();
+    }
+  }
+
+  // ---------------- Playback ----------------
+
+  Future<void> togglePlay(SonosGroup g) async {
+    final s = stateOf(g);
+    final playing = s.playState == PlayState.playing ||
+        s.playState == PlayState.transitioning;
+    s.playState = playing ? PlayState.paused : PlayState.playing;
+    _touch('play:${g.coordinatorUuid}');
+    notifyListeners();
+    await _run(() => playing
+        ? SonosApi.pause(g.coordinator.ip)
+        : SonosApi.play(g.coordinator.ip));
+  }
+
+  Future<void> next(SonosGroup g) async {
+    await _run(() => SonosApi.next(g.coordinator.ip));
+    unawaited(refresh());
+  }
+
+  Future<void> previous(SonosGroup g) async {
+    await _run(() => SonosApi.previous(g.coordinator.ip));
+    unawaited(refresh());
+  }
+
+  // ---------------- Volume ----------------
+
+  void setSpeakerVolume(SonosGroup g, SonosSpeaker sp, int volume) {
+    stateOf(g).volumes[sp.uuid] = volume;
+    _touch('vol:${sp.uuid}');
+    notifyListeners();
+    _throttle('vol:${sp.uuid}',
+        () => _run(() => SonosApi.setVolume(sp.ip, volume)));
+  }
+
+  Future<void> beginGroupVolumeChange(SonosGroup g) =>
+      _run(() => SonosApi.snapshotGroupVolume(g.coordinator.ip));
+
+  void setGroupVolume(SonosGroup g, int volume) {
+    stateOf(g).groupVolume = volume;
+    _touch('gvol:${g.coordinatorUuid}');
+    notifyListeners();
+    _throttle('gvol:${g.coordinatorUuid}',
+        () => _run(() => SonosApi.setGroupVolume(g.coordinator.ip, volume)));
+  }
+
+  Future<void> toggleMute(SonosGroup g, SonosSpeaker sp) async {
+    final s = stateOf(g);
+    final mute = !(s.muted[sp.uuid] ?? false);
+    s.muted[sp.uuid] = mute;
+    _touch('mute:${sp.uuid}');
+    notifyListeners();
+    await _run(() => SonosApi.setMute(sp.ip, mute));
+  }
+
+  void _throttle(String key, Future<void> Function() send) =>
+      _throttles.putIfAbsent(key, _Throttle.new).call(send);
+
+  // ---------------- Grouping ----------------
+
+  /// Makes [memberUuids] exactly the speakers in [group]. The group's
+  /// coordinator always stays. Speakers removed from the group play alone.
+  Future<void> setGroupMembers(SonosGroup group, Set<String> memberUuids) async {
+    busy = true;
+    notifyListeners();
+    final coordinator = group.coordinatorUuid;
+    final current = group.members.map((m) => m.uuid).toSet();
+    final byUuid = {for (final s in allSpeakers) s.uuid: s};
+    try {
+      for (final uuid in current.difference(memberUuids)) {
+        if (uuid == coordinator) continue;
+        await SonosApi.leave(byUuid[uuid]!.ip);
+      }
+      for (final uuid in memberUuids.difference(current)) {
+        final sp = byUuid[uuid];
+        if (sp != null) await SonosApi.join(sp.ip, coordinator);
+      }
+    } catch (e) {
+      error = 'Regrouping failed: $e';
+    } finally {
+      busy = false;
+      // Give Sonos a moment to settle the new topology.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await refresh();
+    }
+  }
+
+  /// Splits every group so each speaker plays on its own.
+  Future<void> ungroupAll() async {
+    busy = true;
+    notifyListeners();
+    try {
+      for (final g in groups) {
+        for (final m in g.members) {
+          if (m.uuid != g.coordinatorUuid) await SonosApi.leave(m.ip);
+        }
+      }
+    } catch (e) {
+      error = 'Ungrouping failed: $e';
+    } finally {
+      busy = false;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await refresh();
+    }
+  }
+}
+
+/// Sends at most one request at a time per key, and always sends the latest
+/// value last, so a dragged slider doesn't flood the speaker.
+class _Throttle {
+  Future<void> Function()? _pending;
+  bool _running = false;
+
+  void call(Future<void> Function() send) {
+    _pending = send;
+    if (!_running) _drain();
+  }
+
+  Future<void> _drain() async {
+    _running = true;
+    while (_pending != null) {
+      final send = _pending!;
+      _pending = null;
+      await send();
+    }
+    _running = false;
+  }
+
+  void cancel() => _pending = null;
+}

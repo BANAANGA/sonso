@@ -1,0 +1,219 @@
+import 'package:xml/xml.dart';
+
+import 'models.dart';
+import 'soap.dart';
+
+/// Thin, stateless wrappers around the Sonos UPnP actions this app uses.
+class SonosApi {
+  const SonosApi._();
+
+  // ---------------- Topology ----------------
+
+  /// Reads the current groups from any speaker. Hidden members (the second
+  /// speaker of a stereo pair, subs, surrounds) are left out.
+  static Future<List<SonosGroup>> getGroups(String anyIp) async =>
+      (await getTopology(anyIp)).groups;
+
+  /// Groups plus every physical device, hidden ones included.
+  static Future<({List<SonosGroup> groups, List<SonosDevice> devices})>
+      getTopology(String anyIp) async {
+    final out = await soapCall(
+        anyIp, SonosService.zoneGroupTopology, 'GetZoneGroupState');
+    final xml = out['ZoneGroupState'] ?? '';
+    return (groups: parseZoneGroupState(xml), devices: parseDevices(xml));
+  }
+
+  /// Every physical device: room speakers, the hidden half of stereo pairs,
+  /// and home-theater satellites (sub, surrounds).
+  static List<SonosDevice> parseDevices(String xml) {
+    if (xml.trim().isEmpty) return [];
+    final doc = XmlDocument.parse(xml);
+    final devices = <SonosDevice>[];
+    final seen = <String>{};
+    for (final m in doc.findAllElements('ZoneGroupMember')) {
+      void add(XmlElement e, String role) {
+        final uuid = e.getAttribute('UUID') ?? '';
+        final ip = Uri.tryParse(e.getAttribute('Location') ?? '')?.host ?? '';
+        if (uuid.isEmpty || ip.isEmpty || !seen.add(uuid)) return;
+        devices.add(SonosDevice(
+          uuid: uuid,
+          room: m.getAttribute('ZoneName') ?? 'Unknown',
+          ip: ip,
+          role: role,
+        ));
+      }
+
+      add(m, m.getAttribute('Invisible') == '1' ? 'Stereo pair' : 'Room');
+      for (final s in m.findElements('Satellite')) {
+        add(s, 'Home theater');
+      }
+    }
+    devices.sort((a, b) {
+      final r = a.room.toLowerCase().compareTo(b.room.toLowerCase());
+      return r != 0 ? r : a.role.compareTo(b.role);
+    });
+    return devices;
+  }
+
+  static List<SonosGroup> parseZoneGroupState(String xml) {
+    if (xml.trim().isEmpty) return [];
+    final doc = XmlDocument.parse(xml);
+    final groups = <SonosGroup>[];
+    for (final g in doc.findAllElements('ZoneGroup')) {
+      final coordinator = g.getAttribute('Coordinator') ?? '';
+      final members = <SonosSpeaker>[];
+      for (final m in g.findElements('ZoneGroupMember')) {
+        if (m.getAttribute('Invisible') == '1') continue;
+        final location = m.getAttribute('Location') ?? '';
+        final ip = Uri.tryParse(location)?.host ?? '';
+        if (ip.isEmpty) continue;
+        members.add(SonosSpeaker(
+          uuid: m.getAttribute('UUID') ?? '',
+          name: m.getAttribute('ZoneName') ?? 'Unknown',
+          ip: ip,
+        ));
+      }
+      if (members.isEmpty) continue;
+      // Coordinator first, then alphabetical.
+      members.sort((a, b) {
+        if (a.uuid == coordinator) return -1;
+        if (b.uuid == coordinator) return 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+      groups.add(SonosGroup(
+        id: g.getAttribute('ID') ?? coordinator,
+        coordinatorUuid: coordinator,
+        members: members,
+      ));
+    }
+    groups.sort((a, b) =>
+        a.coordinator.name.toLowerCase().compareTo(b.coordinator.name.toLowerCase()));
+    return groups;
+  }
+
+  // ---------------- Grouping ----------------
+
+  /// Makes [speakerIp] join the group led by [coordinatorUuid].
+  static Future<void> join(String speakerIp, String coordinatorUuid) =>
+      soapCall(speakerIp, SonosService.avTransport, 'SetAVTransportURI', {
+        'InstanceID': 0,
+        'CurrentURI': 'x-rincon:$coordinatorUuid',
+        'CurrentURIMetaData': '',
+      });
+
+  /// Takes [speakerIp] out of its group so it plays on its own.
+  static Future<void> leave(String speakerIp) => soapCall(speakerIp,
+      SonosService.avTransport, 'BecomeCoordinatorOfStandaloneGroup',
+      {'InstanceID': 0});
+
+  // ---------------- Transport (send to the group coordinator) ----------------
+
+  static Future<void> play(String ip) =>
+      soapCall(ip, SonosService.avTransport, 'Play', {'InstanceID': 0, 'Speed': 1});
+  static Future<void> pause(String ip) =>
+      soapCall(ip, SonosService.avTransport, 'Pause', {'InstanceID': 0});
+  static Future<void> next(String ip) =>
+      soapCall(ip, SonosService.avTransport, 'Next', {'InstanceID': 0});
+  static Future<void> previous(String ip) =>
+      soapCall(ip, SonosService.avTransport, 'Previous', {'InstanceID': 0});
+
+  static Future<PlayState> getPlayState(String ip) async {
+    final out = await soapCall(
+        ip, SonosService.avTransport, 'GetTransportInfo', {'InstanceID': 0});
+    return switch (out['CurrentTransportState']) {
+      'PLAYING' => PlayState.playing,
+      'TRANSITIONING' => PlayState.transitioning,
+      'PAUSED_PLAYBACK' => PlayState.paused,
+      _ => PlayState.stopped,
+    };
+  }
+
+  static Future<TrackInfo?> getTrack(String ip) async {
+    final out = await soapCall(
+        ip, SonosService.avTransport, 'GetPositionInfo', {'InstanceID': 0});
+    return parseTrackMetadata(out['TrackMetaData'] ?? '', ip);
+  }
+
+  static TrackInfo? parseTrackMetadata(String didl, String ip) {
+    if (didl.isEmpty || didl == 'NOT_IMPLEMENTED') return null;
+    try {
+      final doc = XmlDocument.parse(didl);
+      String? field(String local) => doc.descendants
+          .whereType<XmlElement>()
+          .where((e) => e.localName == local)
+          .map((e) => e.innerText.trim())
+          .where((t) => t.isNotEmpty)
+          .firstOrNull;
+
+      final stream = field('streamContent'); // radio: "Artist - Title"
+      var title = field('title');
+      var artist = field('creator');
+      if (stream != null && stream.isNotEmpty) {
+        final parts = stream.split(' - ');
+        if (parts.length >= 2) {
+          artist = parts.first;
+          title = parts.sublist(1).join(' - ');
+        } else {
+          title = stream;
+        }
+      }
+      var art = field('albumArtURI');
+      if (art != null && art.startsWith('/')) art = 'http://$ip:1400$art';
+      if (title == null && artist == null) return null;
+      return TrackInfo(
+        title: title ?? '',
+        artist: artist ?? '',
+        album: field('album') ?? '',
+        artUrl: art,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------------- Volume ----------------
+
+  static Future<int> getVolume(String ip) async {
+    final out = await soapCall(ip, SonosService.renderingControl, 'GetVolume',
+        {'InstanceID': 0, 'Channel': 'Master'});
+    return int.tryParse(out['CurrentVolume'] ?? '') ?? 0;
+  }
+
+  static Future<void> setVolume(String ip, int volume) =>
+      soapCall(ip, SonosService.renderingControl, 'SetVolume', {
+        'InstanceID': 0,
+        'Channel': 'Master',
+        'DesiredVolume': volume.clamp(0, 100),
+      });
+
+  static Future<bool> getMute(String ip) async {
+    final out = await soapCall(ip, SonosService.renderingControl, 'GetMute',
+        {'InstanceID': 0, 'Channel': 'Master'});
+    return out['CurrentMute'] == '1';
+  }
+
+  static Future<void> setMute(String ip, bool mute) =>
+      soapCall(ip, SonosService.renderingControl, 'SetMute', {
+        'InstanceID': 0,
+        'Channel': 'Master',
+        'DesiredMute': mute ? 1 : 0,
+      });
+
+  /// Group volume (send to the coordinator). Call [snapshotGroupVolume] before
+  /// a series of [setGroupVolume] calls so Sonos keeps the speakers' balance.
+  static Future<int> getGroupVolume(String coordinatorIp) async {
+    final out = await soapCall(coordinatorIp,
+        SonosService.groupRenderingControl, 'GetGroupVolume', {'InstanceID': 0});
+    return int.tryParse(out['CurrentVolume'] ?? '') ?? 0;
+  }
+
+  static Future<void> snapshotGroupVolume(String coordinatorIp) => soapCall(
+      coordinatorIp,
+      SonosService.groupRenderingControl,
+      'SnapshotGroupVolume',
+      {'InstanceID': 0});
+
+  static Future<void> setGroupVolume(String coordinatorIp, int volume) =>
+      soapCall(coordinatorIp, SonosService.groupRenderingControl,
+          'SetGroupVolume', {'InstanceID': 0, 'DesiredVolume': volume.clamp(0, 100)});
+}

@@ -1,0 +1,172 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../sonos/sonos_controller.dart';
+import 'group_card.dart';
+import 'speakers_info_page.dart';
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key, required this.controller});
+  final SonosController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final c = controller;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Sonso'),
+            actions: [
+              IconButton(
+                tooltip: 'Speaker info',
+                icon: const Icon(Icons.info_outline),
+                onPressed: c.devices.isEmpty
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => SpeakersInfoPage(controller: c))),
+              ),
+              if (c.groups.any((g) => g.members.length > 1))
+                IconButton(
+                  tooltip: 'Ungroup all',
+                  icon: const Icon(Icons.call_split),
+                  onPressed: c.busy ? null : c.ungroupAll,
+                ),
+              IconButton(
+                tooltip: 'Search for speakers',
+                icon: const Icon(Icons.refresh),
+                onPressed: c.discovering ? null : c.discover,
+              ),
+            ],
+            bottom: c.busy || c.discovering
+                ? const PreferredSize(
+                    preferredSize: Size.fromHeight(2),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  )
+                : null,
+          ),
+          body: _body(context, c),
+        );
+      },
+    );
+  }
+
+  Widget _body(BuildContext context, SonosController c) {
+    if (c.groups.isEmpty) {
+      if (c.discovering) {
+        return const Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Looking for speakers…'),
+          ]),
+        );
+      }
+      return _EmptyState(controller: c);
+    }
+
+    return Column(children: [
+      if (c.error != null)
+        MaterialBanner(
+          content: Text(c.error!),
+          actions: [TextButton(onPressed: c.refresh, child: const Text('Retry'))],
+        ),
+      Expanded(
+        child: RefreshIndicator(
+          onRefresh: c.refresh,
+          child: LayoutBuilder(builder: (context, box) {
+            final columns = (box.maxWidth / 440).floor().clamp(1, 4);
+            final width = (box.maxWidth - 16 - (columns - 1) * 12) / columns;
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(8),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final g in c.groups)
+                    SizedBox(
+                      width: width,
+                      child: GroupCard(
+                        key: ValueKey(g.coordinatorUuid),
+                        controller: c,
+                        group: g,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _EmptyState extends StatefulWidget {
+  const _EmptyState({required this.controller});
+  final SonosController controller;
+
+  @override
+  State<_EmptyState> createState() => _EmptyStateState();
+}
+
+class _EmptyStateState extends State<_EmptyState> {
+  final _ip = TextEditingController();
+  String? _ipError;
+
+  @override
+  void dispose() {
+    _ip.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    final ok = await widget.controller.addManualIp(_ip.text);
+    if (!ok && mounted) {
+      setState(() => _ipError = 'No Sonos speaker answered at that address');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.speaker_outlined, size: 56),
+            const SizedBox(height: 12),
+            Text(widget.controller.error ?? 'No speakers found',
+                textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            const Text(
+              'Make sure this device is on the same Wi-Fi as your Sonos system.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: widget.controller.discover,
+              icon: const Icon(Icons.search),
+              label: const Text('Search again'),
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _ip,
+              decoration: InputDecoration(
+                labelText: 'Or enter a speaker IP address',
+                hintText: '192.168.1.20',
+                errorText: _ipError,
+                suffixIcon: IconButton(
+                    icon: const Icon(Icons.arrow_forward), onPressed: _connect),
+              ),
+              keyboardType: TextInputType.url,
+              onSubmitted: (_) => _connect(),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
