@@ -27,6 +27,25 @@ Sonos does not report a speaker's signal strength to your router, so the
 signal values shown are between Sonos devices. Speakers that use a second
 Wi-Fi chip (such as the Beam) don't report radio details at all.
 
+## Install on Android
+
+Signed APKs are published on the [Releases](https://github.com/BANAANGA/sonso/releases) page.
+
+With [Obtainium](https://github.com/ImranR98/Obtainium): tap **Add App**, enter
+`https://github.com/BANAANGA/sonso`, and tap **Add**. Obtainium picks the APK for
+your phone's CPU and keeps the app up to date.
+
+Your phone must be on the same Wi-Fi network as your Sonos speakers.
+
+## Making a release
+
+Bump `version` in `pubspec.yaml`, then push a tag; GitHub Actions builds,
+signs and publishes the APKs:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
 ## Running it
 
 Requires the [Flutter SDK](https://docs.flutter.dev/get-started/install).
