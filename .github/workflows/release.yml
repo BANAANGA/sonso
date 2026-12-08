@@ -2,9 +2,12 @@ name: Release APK
 
 # Push a tag like v0.2.0 to build signed APKs and publish a GitHub release.
 # Obtainium picks up new releases from here.
+# Run it by hand (Actions → Release APK → Run workflow) to test the build
+# without publishing anything.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,9 +16,9 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -48,6 +51,7 @@ jobs:
       - name: Build APKs
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
           flutter build apk --release --split-per-abi \
             --build-name "$VERSION" --build-number "${{ github.run_number }}"
           mkdir dist
@@ -65,7 +69,8 @@ jobs:
               || { echo "$f is not signed with the release key"; exit 1; }
           done
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
+        if: github.ref_type == 'tag'
         with:
           files: dist/*.apk
           generate_release_notes: true
@@ -74,7 +79,7 @@ jobs:
     # Older Ubuntu = older glibc, so the build runs on more distros.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux build tools
         run: |
@@ -92,13 +97,15 @@ jobs:
       - name: Build Linux bundle
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
           flutter build linux --release \
             --build-name "$VERSION" --build-number "${{ github.run_number }}"
           mkdir dist
           tar -C build/linux/x64/release/bundle -czf "dist/sonso-$VERSION-linux-x64.tar.gz" .
           ls -lh dist
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
+        if: github.ref_type == 'tag'
         with:
           files: dist/*.tar.gz
           generate_release_notes: true
