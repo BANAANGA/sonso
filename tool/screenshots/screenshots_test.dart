@@ -14,6 +14,7 @@ import 'package:sonso/sonos/models.dart';
 import 'package:sonso/sonos/music.dart';
 import 'package:sonso/sonos/sonos_controller.dart';
 import 'package:sonso/sonos/speaker_info.dart';
+import 'package:sonso/spotify/spotify_api.dart';
 import 'package:sonso/spotify/spotify_auth.dart';
 import 'package:sonso/ui/home_page.dart';
 import 'package:sonso/ui/music_page.dart';
@@ -344,6 +345,29 @@ void main() {
     );
   });
 
+  testWidgets('spotify search', (t) async {
+    final c = demoController();
+    final auth = _DemoAuth();
+    await _shoot(
+      t,
+      'spotify-search',
+      AppThemeId.spotify,
+      Brightness.dark,
+      MusicPage(
+        controller: c,
+        group: c.groups[2],
+        spotify: auth,
+        spotifyApi: _DemoSpotifyApi(auth),
+      ),
+      then: () async {
+        await t.tap(find.widgetWithText(Tab, 'Spotify'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).last, 'golden');
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
+
   testWidgets('speaker info', (t) async {
     final c = demoController();
     await _shoot(
@@ -364,4 +388,38 @@ void main() {
       SettingsPage(settings: AppSettings(), spotify: SpotifyAuth()),
     );
   });
+}
+
+class _DemoAuth extends SpotifyAuth {
+  @override
+  bool get loggedIn => true;
+}
+
+/// Made-up search results for the screenshot.
+class _DemoSpotifyApi extends SpotifyApi {
+  _DemoSpotifyApi(super.auth);
+
+  @override
+  Future<List<SpotifyItem>> playlists() async => const [];
+  @override
+  Future<List<SpotifyItem>> albums() async => const [];
+  @override
+  Future<String?> displayName() async => 'Demo';
+
+  static SpotifyItem _i(String type, String name, String sub) => SpotifyItem(
+    ref: SpotifyRef(type: type, id: name, title: name),
+    name: name,
+    subtitle: sub,
+  );
+
+  @override
+  Future<List<SpotifyItem>> search(String query) async => [
+    _i('track', 'Golden Hour Drive', 'The Example Band · Sunsets'),
+    _i('track', 'Golden Days', 'Placeholder Trio · Mornings'),
+    _i('track', 'Gold Rush', 'Sample Street · Demo Tape'),
+    _i('album', 'Golden Hour', 'The Example Band'),
+    _i('album', 'Golden Years', 'Lorem & Ipsum'),
+    _i('playlist', 'Golden Oldies', 'someone · 120 songs'),
+    _i('playlist', 'Golden Hour Chill', 'someone else · 48 songs'),
+  ];
 }

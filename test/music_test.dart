@@ -124,4 +124,131 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Connect Spotify'), findsOneWidget);
   });
+
+  test('parses Spotify search results in order, skipping nulls', () {
+    final items = parseSearch({
+      'tracks': {
+        'items': [
+          {
+            'id': 't1',
+            'name': 'Golden Hour Drive',
+            'artists': [
+              {'name': 'The Example Band'},
+            ],
+            'album': {
+              'name': 'Sunsets',
+              'images': [
+                {'url': 'big'},
+                {'url': 'small'},
+              ],
+            },
+          },
+        ],
+      },
+      'albums': {
+        'items': [
+          {
+            'id': 'a1',
+            'name': 'Sunsets',
+            'artists': [
+              {'name': 'The Example Band'},
+            ],
+          },
+        ],
+      },
+      'playlists': {
+        'items': [
+          null,
+          {
+            'id': 'p1',
+            'name': 'Road Trip',
+            'owner': {'display_name': 'someone'},
+            'tracks': {'total': 20},
+          },
+        ],
+      },
+    });
+    expect(items.map((i) => i.ref.type), ['track', 'album', 'playlist']);
+    expect(items[0].subtitle, 'The Example Band · Sunsets');
+    expect(items[0].imageUrl, 'small');
+    expect(items[2].subtitle, 'someone · 20 songs');
+  });
+
+  testWidgets('Spotify search shows songs, albums and playlists', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final c = SonosController();
+    addTearDown(c.dispose);
+    final auth = _LoggedInAuth();
+    addTearDown(auth.dispose);
+    final group = SonosGroup(
+      id: 'g',
+      coordinatorUuid: 'A',
+      members: const [SonosSpeaker(uuid: 'A', name: 'Living', ip: '10.0.0.1')],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MusicPage(
+          controller: c,
+          group: group,
+          spotify: auth,
+          spotifyApi: _FakeApi(auth),
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(Tab, 'Spotify'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search Spotify for anything to play'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search songs, albums and playlists'),
+      'golden',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Songs'), findsOneWidget);
+    expect(find.text('Albums'), findsWidgets); // section + segment
+    expect(find.text('Golden Hour Drive'), findsOneWidget);
+    expect(find.text('Road Trip'), findsOneWidget);
+    // Shuffle for the album and playlist, not for the song.
+    expect(find.byTooltip('Shuffle'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _LoggedInAuth extends SpotifyAuth {
+  @override
+  bool get loggedIn => true;
+}
+
+class _FakeApi extends SpotifyApi {
+  _FakeApi(super.auth);
+
+  @override
+  Future<List<SpotifyItem>> playlists() async => const [];
+  @override
+  Future<List<SpotifyItem>> albums() async => const [];
+  @override
+  Future<String?> displayName() async => 'Demo';
+  @override
+  Future<List<SpotifyItem>> search(String query) async => const [
+    SpotifyItem(
+      ref: SpotifyRef(type: 'track', id: 't1', title: 'Golden Hour Drive'),
+      name: 'Golden Hour Drive',
+      subtitle: 'The Example Band · Sunsets',
+    ),
+    SpotifyItem(
+      ref: SpotifyRef(type: 'album', id: 'a1', title: 'Sunsets'),
+      name: 'Sunsets',
+      subtitle: 'The Example Band',
+    ),
+    SpotifyItem(
+      ref: SpotifyRef(type: 'playlist', id: 'p1', title: 'Road Trip'),
+      name: 'Road Trip',
+      subtitle: 'someone · 20 songs',
+    ),
+  ];
 }

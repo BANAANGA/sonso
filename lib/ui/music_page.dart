@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,10 +17,14 @@ class MusicPage extends StatelessWidget {
     required this.controller,
     required this.group,
     this.spotify,
+    this.spotifyApi,
   });
   final SonosController controller;
   final SonosGroup group;
   final SpotifyAuth? spotify;
+
+  /// Overrides the Spotify Web API client (for tests and screenshots).
+  final SpotifyApi? spotifyApi;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +49,7 @@ class MusicPage extends StatelessWidget {
                     controller: controller,
                     group: group,
                     auth: spotify!,
+                    api: spotifyApi,
                   ),
           ],
         ),
@@ -193,17 +200,19 @@ class _FavoritesTabState extends State<_FavoritesTab>
 
 // ---------------- Spotify ----------------
 
-enum _SpotifyView { playlists, albums }
+enum _SpotifyView { search, playlists, albums }
 
 class _SpotifyTab extends StatefulWidget {
   const _SpotifyTab({
     required this.controller,
     required this.group,
     required this.auth,
+    this.api,
   });
   final SonosController controller;
   final SonosGroup group;
   final SpotifyAuth auth;
+  final SpotifyApi? api;
 
   @override
   State<_SpotifyTab> createState() => _SpotifyTabState();
@@ -211,14 +220,62 @@ class _SpotifyTab extends StatefulWidget {
 
 class _SpotifyTabState extends State<_SpotifyTab>
     with AutomaticKeepAliveClientMixin {
-  late final SpotifyApi _api = SpotifyApi(widget.auth);
+  late final SpotifyApi _api = widget.api ?? SpotifyApi(widget.auth);
   List<SpotifyItem>? _playlists;
   List<SpotifyItem>? _albums;
   String? _name;
   String? _error;
   bool _loading = false;
-  _SpotifyView _view = _SpotifyView.playlists;
+  _SpotifyView _view = _SpotifyView.search;
   String _filter = '';
+
+  // Search
+  final _searchText = TextEditingController();
+  Timer? _debounce;
+  int _searchSeq = 0;
+  List<SpotifyItem>? _results;
+  bool _searching = false;
+  String? _searchError;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchText.dispose();
+    super.dispose();
+  }
+
+  void _onQueryChanged(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () => _search(q));
+  }
+
+  Future<void> _search(String q) async {
+    _debounce?.cancel();
+    final query = q.trim();
+    final seq = ++_searchSeq;
+    if (query.isEmpty) {
+      setState(() {
+        _results = null;
+        _searching = false;
+        _searchError = null;
+      });
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final r = await _api.search(query);
+      if (!mounted || seq != _searchSeq) return;
+      setState(() => _results = r);
+    } catch (e) {
+      if (!mounted || seq != _searchSeq) return;
+      setState(() => _searchError = 'Search failed: $e');
+    } finally {
+      if (mounted && seq == _searchSeq) setState(() => _searching = false);
+    }
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -366,6 +423,11 @@ class _SpotifyTabState extends State<_SpotifyTab>
                 child: SegmentedButton<_SpotifyView>(
                   segments: const [
                     ButtonSegment(
+                      value: _SpotifyView.search,
+                      icon: Icon(Icons.search),
+                      label: Text('Search'),
+                    ),
+                    ButtonSegment(
                       value: _SpotifyView.playlists,
                       label: Text('Playlists'),
                     ),
@@ -397,85 +459,167 @@ class _SpotifyTabState extends State<_SpotifyTab>
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Filter',
-              isDense: true,
-              border: OutlineInputBorder(),
+        if (_view == _SpotifyView.search)
+          ..._searchView(context)
+        else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.filter_list),
+                hintText: 'Filter',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) => setState(() => _filter = v),
             ),
-            onChanged: (v) => setState(() => _filter = v),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                _error!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          Expanded(
+            child: _loading && all.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      children: [
+                        if (items.isEmpty && !_loading)
+                          const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: Text('Nothing here')),
+                          ),
+                        for (final item in items) _tile(context, item),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _searchView(BuildContext context) {
+    final theme = Theme.of(context);
+    final results = _results;
+    String section(String type) => switch (type) {
+      'track' => 'Songs',
+      'album' => 'Albums',
+      _ => 'Playlists',
+    };
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: TextField(
+          controller: _searchText,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'Search songs, albums and playlists',
+            isDense: true,
+            border: const OutlineInputBorder(),
+            suffixIcon: _searchText.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _searchText.clear();
+                      _search('');
+                    },
+                  ),
+          ),
+          onChanged: _onQueryChanged,
+          onSubmitted: _search,
+        ),
+      ),
+      if (_searching) const LinearProgressIndicator(minHeight: 2),
+      if (_searchError != null)
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            _searchError!,
+            style: TextStyle(color: theme.colorScheme.error),
           ),
         ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              _error!,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          ),
-        Expanded(
-          child: _loading && all.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    children: [
-                      if (items.isEmpty && !_loading)
-                        const Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Center(child: Text('Nothing here')),
-                        ),
-                      for (final item in items)
-                        ListTile(
-                          leading: _Cover(
-                            url: item.imageUrl,
-                            icon: item.ref.type == 'album'
-                                ? Icons.album
-                                : Icons.queue_music,
-                          ),
-                          title: Text(
-                            item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            item.subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: IconButton(
-                            tooltip: 'Shuffle',
-                            icon: const Icon(Icons.shuffle),
-                            onPressed: () => _play(
-                              context,
-                              widget.controller,
-                              item.name,
-                              () => widget.controller.playSpotify(
-                                widget.group,
-                                item.ref,
-                                shuffle: true,
-                              ),
-                            ),
-                          ),
-                          onTap: () => _play(
-                            context,
-                            widget.controller,
-                            item.name,
-                            () => widget.controller.playSpotify(
-                              widget.group,
-                              item.ref,
-                            ),
-                          ),
-                        ),
-                    ],
+      Expanded(
+        child: results == null
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Search Spotify for anything to play',
+                    textAlign: TextAlign.center,
                   ),
                 ),
-        ),
-      ],
+              )
+            : results.isEmpty
+            ? const Center(child: Text('No results'))
+            : ListView(
+                children: [
+                  for (final (i, item) in results.indexed) ...[
+                    if (i == 0 || results[i - 1].ref.type != item.ref.type)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          section(item.ref.type),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    _tile(context, item),
+                  ],
+                ],
+              ),
+      ),
+    ];
+  }
+
+  Widget _tile(BuildContext context, SpotifyItem item) {
+    final isTrack = item.ref.type == 'track';
+    return ListTile(
+      leading: _Cover(
+        url: item.imageUrl,
+        icon: switch (item.ref.type) {
+          'album' => Icons.album,
+          'track' => Icons.music_note,
+          _ => Icons.queue_music,
+        },
+      ),
+      title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        item.subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: isTrack
+          ? null
+          : IconButton(
+              tooltip: 'Shuffle',
+              icon: const Icon(Icons.shuffle),
+              onPressed: () => _play(
+                context,
+                widget.controller,
+                item.name,
+                () => widget.controller.playSpotify(
+                  widget.group,
+                  item.ref,
+                  shuffle: true,
+                ),
+              ),
+            ),
+      onTap: () => _play(
+        context,
+        widget.controller,
+        item.name,
+        () => widget.controller.playSpotify(widget.group, item.ref),
+      ),
     );
   }
 }

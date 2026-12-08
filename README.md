@@ -11,6 +11,7 @@ Runs on **Linux desktop** and **Android** (iOS planned).
   <img src="docs/screenshots/home.png" width="200" alt="Groups and now playing">
   <img src="docs/screenshots/sound-settings.png" width="200" alt="Sound and soundbar settings">
   <img src="docs/screenshots/music.png" width="200" alt="Sonos Favorites">
+  <img src="docs/screenshots/spotify-search.png" width="200" alt="Spotify search">
   <img src="docs/screenshots/speaker-info.png" width="200" alt="Speaker info">
 </p>
 <p>
@@ -39,6 +40,7 @@ The screenshots show made-up demo rooms and tracks.
 
 - **Music**: play your **Sonos Favorites** (playlists, radio stations) or your
   **Spotify playlists and albums** on any group, in order or shuffled.
+- **Spotify search**: find songs, albums and playlists and play them on any group.
 - **Spotify links without logging in**: share a playlist, album or song from
   the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and
   pick the group to play it on.
@@ -54,7 +56,7 @@ Your speakers play Spotify with the account that is linked in the Sonos app
 **Shared and pasted links** play without any Spotify login: Sonso hands the
 link to your speakers, and they play it with their own linked account.
 
-**Logging in** is only needed to browse your playlists and albums. Sonso's
+**Logging in** is only needed to search Spotify and browse your playlists and albums. Sonso's
 built-in Spotify registration is in Spotify's development mode, which allows
 only a handful of invited accounts (about 5) and requires the owner to have
 Premium. Spotify only lifts that limit for large organizations, so the

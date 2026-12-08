@@ -46,6 +46,25 @@ class SpotifyItem {
     );
   }
 
+  static SpotifyItem? fromTrack(Map<String, dynamic> t) {
+    final id = t['id'] as String?;
+    if (id == null) return null;
+    final artists = (t['artists'] as List? ?? [])
+        .map((x) => (x as Map)['name'])
+        .whereType<String>()
+        .join(', ');
+    final album = t['album'] as Map?;
+    return SpotifyItem(
+      ref: SpotifyRef(type: 'track', id: id, title: t['name'] as String? ?? ''),
+      name: t['name'] as String? ?? 'Untitled',
+      subtitle: [
+        if (artists.isNotEmpty) artists,
+        ?album?['name'] as String?,
+      ].join(' · '),
+      imageUrl: _image(album?['images']),
+    );
+  }
+
   static SpotifyItem? fromAlbum(Map<String, dynamic> a) {
     final id = a['id'] as String?;
     if (id == null) return null;
@@ -60,6 +79,20 @@ class SpotifyItem {
       imageUrl: _image(a['images']),
     );
   }
+}
+
+/// Turns a /v1/search response into songs, then albums, then playlists.
+/// Spotify can return null entries (e.g. removed playlists); those are skipped.
+List<SpotifyItem> parseSearch(Map<String, dynamic> r) {
+  List<Map<String, dynamic>> items(String key) =>
+      ((r[key] as Map?)?['items'] as List? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+  return [
+    for (final t in items('tracks')) ?SpotifyItem.fromTrack(t),
+    for (final a in items('albums')) ?SpotifyItem.fromAlbum(a),
+    for (final p in items('playlists')) ?SpotifyItem.fromPlaylist(p),
+  ];
 }
 
 class SpotifyApi {
@@ -106,6 +139,17 @@ class SpotifyApi {
       if (s['album'] is Map<String, dynamic>)
         ?SpotifyItem.fromAlbum(s['album'] as Map<String, dynamic>),
   ];
+
+  /// Searches Spotify's catalog for songs, albums and playlists.
+  Future<List<SpotifyItem>> search(String query) async => parseSearch(
+    await _get(
+      Uri.https('api.spotify.com', '/v1/search', {
+        'q': query,
+        'type': 'track,album,playlist',
+        'limit': '10',
+      }),
+    ),
+  );
 
   Future<String?> displayName() async =>
       (await _get(Uri.https('api.spotify.com', '/v1/me')))['display_name']
