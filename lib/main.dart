@@ -8,6 +8,7 @@ import 'sonos/sonos_controller.dart';
 import 'spotify/spotify_auth.dart';
 import 'spotify/spotify_links.dart';
 import 'ui/home_page.dart';
+import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
 import 'ui/themes.dart';
 
@@ -90,11 +91,18 @@ class _SonsoAppState extends State<SonsoApp> {
           themeMode: themeInfo[id]!.darkOnly
               ? ThemeMode.dark
               : settings.themeMode,
-          home: HomePage(
-            controller: controller,
-            spotify: spotify,
-            settings: settings,
-          ),
+          // Sonsify swaps the speaker overview for a music-first interface.
+          home: id == AppThemeId.spotify
+              ? SonsifyHome(
+                  controller: controller,
+                  spotify: spotify,
+                  settings: settings,
+                )
+              : HomePage(
+                  controller: controller,
+                  spotify: spotify,
+                  settings: settings,
+                ),
         );
       },
     );

@@ -89,7 +89,7 @@ class HomePage extends StatelessWidget {
           ),
         );
       }
-      return SafeArea(child: _EmptyState(controller: c));
+      return SafeArea(child: NoSpeakersView(controller: c));
     }
 
     return Column(
@@ -143,15 +143,16 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatefulWidget {
-  const _EmptyState({required this.controller});
+/// Shown when no speakers were found: search again or enter an IP.
+class NoSpeakersView extends StatefulWidget {
+  const NoSpeakersView({super.key, required this.controller});
   final SonosController controller;
 
   @override
-  State<_EmptyState> createState() => _EmptyStateState();
+  State<NoSpeakersView> createState() => _NoSpeakersViewState();
 }
 
-class _EmptyStateState extends State<_EmptyState> {
+class _NoSpeakersViewState extends State<NoSpeakersView> {
   final _ip = TextEditingController();
   String? _ipError;
 

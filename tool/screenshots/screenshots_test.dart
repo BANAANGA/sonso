@@ -3,6 +3,9 @@
 //   flutter test tool/screenshots/screenshots_test.dart --update-goldens
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +22,7 @@ import 'package:sonso/spotify/spotify_auth.dart';
 import 'package:sonso/ui/home_page.dart';
 import 'package:sonso/ui/music_page.dart';
 import 'package:sonso/ui/settings_page.dart';
+import 'package:sonso/ui/sonsify/sonsify_home.dart';
 import 'package:sonso/ui/speakers_info_page.dart';
 import 'package:sonso/ui/themes.dart';
 
@@ -40,8 +44,18 @@ const kitchen = SonosSpeaker(uuid: 'D3', name: 'Kitchen', ip: '192.168.1.23');
 const bedroom = SonosSpeaker(uuid: 'D4', name: 'Bedroom', ip: '192.168.1.24');
 const office = SonosSpeaker(uuid: 'D5', name: 'Office', ip: '192.168.1.25');
 
+/// Made-up artwork: tool/screenshots/covers/coverN.png, served from the
+/// image cache under a fake URL.
+String cover(int n) => 'https://covers.invalid/cover$n.png';
+
+/// Doesn't touch the network: the demo favorites stay as they are.
+class _DemoController extends SonosController {
+  @override
+  Future<void> loadFavorites() async {}
+}
+
 SonosController demoController() {
-  final c = SonosController();
+  final c = _DemoController();
   final lr = SonosGroup(
     id: 'g1',
     coordinatorUuid: 'D1',
@@ -89,19 +103,21 @@ SonosController demoController() {
 
   c.stateOf(lr)
     ..playState = PlayState.playing
-    ..track = const TrackInfo(
+    ..track = TrackInfo(
       title: 'Golden Hour Drive',
       artist: 'The Example Band',
       album: 'Demo Album',
+      artUrl: cover(1),
     )
     ..groupVolume = 32
     ..volumes.addAll({'D1': 35, 'D2': 28});
   c.stateOf(kt)
     ..playState = PlayState.paused
-    ..track = const TrackInfo(
+    ..track = TrackInfo(
       title: 'Morning Coffee',
       artist: 'Placeholder Trio',
       album: '',
+      artUrl: cover(5),
     )
     ..groupVolume = 18
     ..volumes['D3'] = 18;
@@ -120,23 +136,47 @@ SonosController demoController() {
     ..volumes['D5'] = 12;
 
   c.eq['D1'] = SpeakerEq(bass: 2, treble: -1, loudness: true);
-  c.favorites = const [
+  c.favorites = [
     SonosFavorite(
       title: 'Weekend Mix',
       description: 'Spotify',
+      artUrl: cover(2),
       uri: 'x-rincon-cpcontainer:demo1',
       metadata: '',
     ),
     SonosFavorite(
       title: 'Dinner Jazz',
       description: 'Spotify',
+      artUrl: cover(4),
       uri: 'x-rincon-cpcontainer:demo2',
       metadata: '',
     ),
     SonosFavorite(
       title: 'Focus Beats',
       description: 'Spotify',
+      artUrl: cover(7),
       uri: 'x-rincon-cpcontainer:demo3',
+      metadata: '',
+    ),
+    SonosFavorite(
+      title: 'Road Trip',
+      description: 'Spotify',
+      artUrl: cover(3),
+      uri: 'x-rincon-cpcontainer:demo4',
+      metadata: '',
+    ),
+    SonosFavorite(
+      title: 'Sunday Morning',
+      description: 'Spotify',
+      artUrl: cover(6),
+      uri: 'x-rincon-cpcontainer:demo5',
+      metadata: '',
+    ),
+    SonosFavorite(
+      title: 'Chill Evening',
+      description: 'Spotify',
+      artUrl: cover(8),
+      uri: 'x-rincon-cpcontainer:demo6',
       metadata: '',
     ),
     SonosFavorite(
@@ -218,6 +258,22 @@ Future<void> _loadFonts() async {
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
 }
 
+Future<void> _preloadCovers(WidgetTester tester) async {
+  for (var i = 1; i <= 8; i++) {
+    final bytes = File('tool/screenshots/covers/cover$i.png').readAsBytesSync();
+    final image = await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(bytes);
+      return (await codec.getNextFrame()).image;
+    });
+    PaintingBinding.instance.imageCache.putIfAbsent(
+      NetworkImage(cover(i)),
+      () => OneFrameImageStreamCompleter(
+        SynchronousFuture(ImageInfo(image: image!)),
+      ),
+    );
+  }
+}
+
 Future<void> _shoot(
   WidgetTester tester,
   String name,
@@ -232,6 +288,7 @@ Future<void> _shoot(
   tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 60);
   addTearDown(tester.view.reset);
 
+  await _preloadCovers(tester);
   debugDisableShadows = false;
   await tester.pumpWidget(
     MaterialApp(
@@ -285,14 +342,65 @@ void main() {
     );
   });
 
-  testWidgets('home in Sonsify style', (t) async {
+  testWidgets('Sonsify home', (t) async {
     final c = demoController();
+    final auth = _DemoAuth();
     await _shoot(
       t,
-      'theme-sonsify',
+      'sonsify-home',
       AppThemeId.spotify,
       Brightness.dark,
-      HomePage(controller: c, settings: AppSettings()),
+      SonsifyHome(
+        controller: c,
+        spotify: auth,
+        settings: AppSettings(),
+        spotifyApi: _DemoSpotifyApi(auth),
+        now: () => DateTime(2026, 1, 1, 20),
+      ),
+    );
+  });
+
+  testWidgets('Sonsify now playing', (t) async {
+    final c = demoController();
+    final auth = _DemoAuth();
+    await _shoot(
+      t,
+      'sonsify-player',
+      AppThemeId.spotify,
+      Brightness.dark,
+      SonsifyHome(
+        controller: c,
+        spotify: auth,
+        settings: AppSettings(),
+        spotifyApi: _DemoSpotifyApi(auth),
+        now: () => DateTime(2026, 1, 1, 20),
+      ),
+      then: () async {
+        await t.tap(find.text('Golden Hour Drive • The Example Band'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('Sonsify room picker', (t) async {
+    final c = demoController();
+    final auth = _DemoAuth();
+    await _shoot(
+      t,
+      'sonsify-rooms',
+      AppThemeId.spotify,
+      Brightness.dark,
+      SonsifyHome(
+        controller: c,
+        spotify: auth,
+        settings: AppSettings(),
+        spotifyApi: _DemoSpotifyApi(auth),
+        now: () => DateTime(2026, 1, 1, 20),
+      ),
+      then: () async {
+        await t.tap(find.byTooltip('Choose a room').last);
+        await t.pumpAndSettle();
+      },
     );
   });
 
@@ -400,26 +508,37 @@ class _DemoSpotifyApi extends SpotifyApi {
   _DemoSpotifyApi(super.auth);
 
   @override
-  Future<List<SpotifyItem>> playlists() async => const [];
+  Future<List<SpotifyItem>> playlists() async => [
+    _i('playlist', 'Road Trip', 'Demo · 42 songs', 3),
+    _i('playlist', 'Weekend Mix', 'Demo · 80 songs', 2),
+    _i('playlist', 'Late Night', 'Demo · 25 songs', 4),
+    _i('playlist', 'Focus Beats', 'Demo · 60 songs', 7),
+  ];
   @override
-  Future<List<SpotifyItem>> albums() async => const [];
+  Future<List<SpotifyItem>> albums() async => [
+    _i('album', 'Sunsets', 'The Example Band', 1),
+    _i('album', 'Mornings', 'Placeholder Trio', 5),
+    _i('album', 'Demo Tape', 'Sample Street', 6),
+  ];
   @override
   Future<String?> displayName() async => 'Demo';
 
-  static SpotifyItem _i(String type, String name, String sub) => SpotifyItem(
-    ref: SpotifyRef(type: type, id: name, title: name),
-    name: name,
-    subtitle: sub,
-  );
+  static SpotifyItem _i(String type, String name, String sub, [int? art]) =>
+      SpotifyItem(
+        ref: SpotifyRef(type: type, id: name, title: name),
+        name: name,
+        subtitle: sub,
+        imageUrl: art == null ? null : cover(art),
+      );
 
   @override
   Future<List<SpotifyItem>> search(String query) async => [
-    _i('track', 'Golden Hour Drive', 'The Example Band · Sunsets'),
-    _i('track', 'Golden Days', 'Placeholder Trio · Mornings'),
-    _i('track', 'Gold Rush', 'Sample Street · Demo Tape'),
-    _i('album', 'Golden Hour', 'The Example Band'),
-    _i('album', 'Golden Years', 'Lorem & Ipsum'),
-    _i('playlist', 'Golden Oldies', 'someone · 120 songs'),
-    _i('playlist', 'Golden Hour Chill', 'someone else · 48 songs'),
+    _i('track', 'Golden Hour Drive', 'The Example Band · Sunsets', 1),
+    _i('track', 'Golden Days', 'Placeholder Trio · Mornings', 5),
+    _i('track', 'Gold Rush', 'Sample Street · Demo Tape', 6),
+    _i('album', 'Golden Hour', 'The Example Band', 1),
+    _i('album', 'Golden Years', 'Lorem & Ipsum', 8),
+    _i('playlist', 'Golden Oldies', 'someone · 120 songs', 2),
+    _i('playlist', 'Golden Hour Chill', 'someone else · 48 songs', 3),
   ];
 }

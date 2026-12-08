@@ -20,7 +20,14 @@ Runs on **Linux desktop** and **Android** (iOS planned).
   <img src="docs/screenshots/settings.png" width="200" alt="Settings">
   <img src="docs/screenshots/theme-modern.png" width="200" alt="Modern theme">
   <img src="docs/screenshots/theme-classic.png" width="200" alt="Classic theme">
-  <img src="docs/screenshots/theme-sonsify.png" width="200" alt="Sonsify theme">
+</p>
+
+**Sonsify**, a music-first interface:
+
+<p>
+  <img src="docs/screenshots/sonsify-home.png" width="200" alt="Sonsify home">
+  <img src="docs/screenshots/sonsify-player.png" width="200" alt="Sonsify now playing">
+  <img src="docs/screenshots/sonsify-rooms.png" width="200" alt="Sonsify room picker">
 </p>
 
 The screenshots show made-up demo rooms and tracks.
@@ -46,8 +53,14 @@ The screenshots show made-up demo rooms and tracks.
 - **Spotify links without logging in**: share a playlist, album or song from
   the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and
   pick the group to play it on.
-- **Themes**: Sonso, Modern, S2, Classic and Sonsify,
-  each in light or dark where it makes sense (Settings, the gear icon).
+- **Themes**: Sonso, Modern, S2 and Classic, each in light or dark where it
+  makes sense (Settings, the gear icon).
+- **Sonsify**: picking this theme switches to a music-first interface. Home
+  shows your Sonos Favorites, playlists, albums and what plays in other rooms;
+  Search and Your Library tabs find music; a mini player and a full-screen
+  player control the room you picked. Tap the speaker icon to switch rooms,
+  set the volume, group rooms or open sound settings. Long-press a favorite,
+  playlist or album to shuffle it.
 - **App version** is shown in Settings and at the bottom of the speaker info page.
 
 ### About Spotify
