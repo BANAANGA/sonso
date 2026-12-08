@@ -71,16 +71,33 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
 ```
 
 This puts the app in `~/.local/share/sonso`, adds a `sonso` command in
-`~/.local/bin`, and adds Sonso to your app menu. Run the same command again to
-update. To remove it:
+`~/.local/bin`, and adds Sonso to your app menu.
+
+#### Updating on Linux
+
+Close Sonso, then run the install command again:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash
+```
+
+It always downloads the newest release and replaces the old version. Your app
+menu entry and `sonso` command keep working. New versions are listed on the
+[releases page](https://github.com/BANAANGA/sonso/releases); click **Watch →
+Custom → Releases** on GitHub to get notified.
+
+#### Uninstalling on Linux
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash -s -- --uninstall
 ```
 
-Prefer to do it by hand? Download `sonso-<version>-linux-x64.tar.gz` from the
+#### Manual install
+
+Download `sonso-<version>-linux-x64.tar.gz` from the
 [latest release](https://github.com/BANAANGA/sonso/releases/latest), extract it
-anywhere, and run `./sonso`.
+anywhere, and run `./sonso`. To update, replace that folder with the newer
+release.
 
 ## Making a release
 
