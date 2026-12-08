@@ -172,7 +172,28 @@ class SonosApi {
       'GetPositionInfo',
       {'InstanceID': 0},
     );
-    return parseTrackMetadata(out['TrackMetaData'] ?? '', ip);
+    return parseTrack(out['TrackURI'] ?? '', out['TrackMetaData'] ?? '', ip);
+  }
+
+  /// TV and line-in report no track details, only their address.
+  static TrackInfo? parseTrack(String uri, String didl, String ip) {
+    if (uri.startsWith('x-sonos-htastream:')) {
+      return const TrackInfo(
+        title: 'TV',
+        artist: '',
+        album: '',
+        kind: TrackKind.tv,
+      );
+    }
+    if (uri.startsWith('x-rincon-stream:')) {
+      return const TrackInfo(
+        title: 'Line-in',
+        artist: '',
+        album: '',
+        kind: TrackKind.lineIn,
+      );
+    }
+    return parseTrackMetadata(didl, ip);
   }
 
   static TrackInfo? parseTrackMetadata(String didl, String ip) {

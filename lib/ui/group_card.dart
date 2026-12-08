@@ -38,7 +38,11 @@ class GroupCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                _AlbumArt(url: track?.artUrl, playing: playing),
+                _AlbumArt(
+                  url: track?.artUrl,
+                  playing: playing,
+                  kind: track?.kind,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -104,7 +108,9 @@ class GroupCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Previous',
                   icon: const Icon(Icons.skip_previous),
-                  onPressed: () => controller.previous(group),
+                  onPressed: track?.canSkip == false
+                      ? null
+                      : () => controller.previous(group),
                 ),
                 IconButton.filled(
                   tooltip: playing ? 'Pause' : 'Play',
@@ -115,7 +121,9 @@ class GroupCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Next',
                   icon: const Icon(Icons.skip_next),
-                  onPressed: () => controller.next(group),
+                  onPressed: track?.canSkip == false
+                      ? null
+                      : () => controller.next(group),
                 ),
                 const SizedBox(width: 4),
                 if (single)
@@ -189,19 +197,21 @@ class GroupCard extends StatelessWidget {
 }
 
 class _AlbumArt extends StatelessWidget {
-  const _AlbumArt({required this.url, required this.playing});
+  const _AlbumArt({required this.url, required this.playing, this.kind});
   final String? url;
   final bool playing;
+  final TrackKind? kind;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final placeholder = Container(
       color: scheme.surfaceContainerHighest,
-      child: Icon(
-        playing ? Icons.graphic_eq : Icons.music_note,
-        color: scheme.onSurfaceVariant,
-      ),
+      child: Icon(switch (kind) {
+        TrackKind.tv => Icons.tv,
+        TrackKind.lineIn => Icons.input,
+        _ => playing ? Icons.graphic_eq : Icons.music_note,
+      }, color: scheme.onSurfaceVariant),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),

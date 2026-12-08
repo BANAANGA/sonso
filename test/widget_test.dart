@@ -127,4 +127,20 @@ void main() {
     expect(d['RINCON_S']!.role, 'Sub');
     expect(d['RINCON_R']!.role, 'Surround');
   });
+
+  test('recognises TV and line-in without track details', () {
+    final tv = SonosApi.parseTrack(
+      'x-sonos-htastream:RINCON_X:spdif',
+      'NOT_IMPLEMENTED',
+      '1',
+    )!;
+    expect(tv.title, 'TV');
+    expect(tv.kind, TrackKind.tv);
+    expect(tv.canSkip, isFalse);
+    expect(
+      SonosApi.parseTrack('x-rincon-stream:RINCON_X', '', '1')!.kind,
+      TrackKind.lineIn,
+    );
+    expect(SonosApi.parseTrack('', 'NOT_IMPLEMENTED', '1'), isNull);
+  });
 }

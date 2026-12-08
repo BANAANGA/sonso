@@ -52,17 +52,25 @@ class SonosGroup {
 
 enum PlayState { playing, transitioning, paused, stopped }
 
+/// What kind of source is playing.
+enum TrackKind { music, tv, lineIn }
+
 class TrackInfo {
   const TrackInfo({
     required this.title,
     required this.artist,
     required this.album,
     this.artUrl,
+    this.kind = TrackKind.music,
   });
   final String title;
   final String artist;
   final String album;
   final String? artUrl;
+  final TrackKind kind;
+
+  /// TV and line-in have no tracks to skip.
+  bool get canSkip => kind == TrackKind.music;
 }
 
 /// Live state for one group, refreshed by polling.
