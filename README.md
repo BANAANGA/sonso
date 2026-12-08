@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="Sonso icon" align="right">
+
 # Sonso
 
 A simple, fast controller for Sonos speakers, built with Flutter.

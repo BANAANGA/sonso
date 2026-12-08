@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Built-in looks. The Sonos- and Spotify-inspired themes only borrow the
-/// general mood (colours, shapes); they are not official designs.
+/// Built-in looks for the app.
 enum AppThemeId { standard, sonosToday, sonosS2, sonosClassic, spotify }
 
 class AppThemeInfo {
@@ -45,7 +44,7 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
   ),
   AppThemeId.spotify: AppThemeInfo(
     name: 'Sonsify',
-    description: 'Inspired by the Spotify app: near-black with green',
+    description: 'Near-black with green',
     swatch: [Color(0xFF121212), Color(0xFF1F1F1F), Color(0xFF1ED760)],
     darkOnly: true,
   ),

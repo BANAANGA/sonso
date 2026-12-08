@@ -49,10 +49,7 @@ class SettingsPage extends StatelessWidget {
             const ListTile(
               leading: Icon(Icons.info_outline),
               title: Text('Unofficial'),
-              subtitle: Text(
-                'Sonso is not affiliated with Sonos or Spotify. Themes are '
-                'only inspired by their apps.',
-              ),
+              subtitle: Text('Sonso is not affiliated with Sonos or Spotify.'),
             ),
           ],
         ),
