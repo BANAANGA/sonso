@@ -327,6 +327,126 @@ class SonosController extends ChangeNotifier {
     }
   }
 
+  // ---------------- Home theater, sub & device switches ----------------
+
+  /// Per speaker uuid, loaded on demand by [loadExtras].
+  final Map<String, RoomExtras> extras = {};
+
+  /// Physical devices that belong to a room: the speaker itself, the hidden
+  /// half of a stereo pair, and home theater satellites.
+  List<SonosDevice> roomDevices(SonosSpeaker sp) {
+    final list = devices.where((d) => d.room == sp.name).toList();
+    if (!list.any((d) => d.uuid == sp.uuid)) {
+      list.insert(
+        0,
+        SonosDevice(uuid: sp.uuid, room: sp.name, ip: sp.ip, role: 'Room'),
+      );
+    }
+    return list;
+  }
+
+  Future<void> loadExtras(Iterable<SonosSpeaker> speakers) async {
+    await Future.wait(speakers.map(_loadRoomExtras));
+    notifyListeners();
+  }
+
+  Future<void> _loadRoomExtras(SonosSpeaker sp) async {
+    final x = RoomExtras();
+    // Soundbars answer NightMode; other speakers reject it.
+    try {
+      final r = await Future.wait([
+        SonosApi.getEqValue(sp.ip, 'NightMode'),
+        SonosApi.getEqValue(sp.ip, 'DialogLevel'),
+        SonosApi.getEqValue(sp.ip, 'AudioDelay'),
+      ]);
+      x.homeTheater = HomeTheaterSettings(
+        nightMode: r[0] == 1,
+        speechEnhance: r[1] > 0,
+        audioDelay: r[2],
+      );
+    } catch (_) {}
+    if (roomDevices(sp).any((d) => d.role == 'Sub')) {
+      try {
+        final r = await Future.wait([
+          SonosApi.getEqValue(sp.ip, 'SubEnable'),
+          SonosApi.getEqValue(sp.ip, 'SubGain'),
+        ]);
+        x.sub = SubSettings(enabled: r[0] == 1, level: r[1]);
+      } catch (_) {}
+    }
+    for (final d in roomDevices(sp)) {
+      try {
+        final r = await Future.wait([
+          SonosApi.getStatusLight(d.ip),
+          SonosApi.getButtonsLocked(d.ip),
+        ]);
+        x.devices.add(
+          DeviceSwitches(device: d, statusLight: r[0], buttonsLocked: r[1]),
+        );
+      } catch (_) {}
+    }
+    extras[sp.uuid] = x;
+  }
+
+  void _eqSetting(SonosSpeaker sp, String type, int value) =>
+      _throttle('eq:$type:${sp.uuid}', () async {
+        await _run(() => SonosApi.setEqValue(sp.ip, type, value));
+      });
+
+  void setNightMode(SonosSpeaker sp, bool on) {
+    extras[sp.uuid]?.homeTheater?.nightMode = on;
+    notifyListeners();
+    _eqSetting(sp, 'NightMode', on ? 1 : 0);
+  }
+
+  void setSpeechEnhance(SonosSpeaker sp, bool on) {
+    extras[sp.uuid]?.homeTheater?.speechEnhance = on;
+    notifyListeners();
+    _eqSetting(sp, 'DialogLevel', on ? 1 : 0);
+  }
+
+  void setAudioDelay(SonosSpeaker sp, int delay) {
+    extras[sp.uuid]?.homeTheater?.audioDelay = delay;
+    notifyListeners();
+    _eqSetting(sp, 'AudioDelay', delay.clamp(0, 5));
+  }
+
+  void setSubEnabled(SonosSpeaker sp, bool on) {
+    extras[sp.uuid]?.sub?.enabled = on;
+    notifyListeners();
+    _eqSetting(sp, 'SubEnable', on ? 1 : 0);
+  }
+
+  void setSubLevel(SonosSpeaker sp, int level) {
+    extras[sp.uuid]?.sub?.level = level;
+    notifyListeners();
+    _eqSetting(sp, 'SubGain', level.clamp(-15, 15));
+  }
+
+  void setStatusLight(DeviceSwitches d, bool on) {
+    d.statusLight = on;
+    notifyListeners();
+    _throttle(
+      'led:${d.device.uuid}',
+      () => _run(() => SonosApi.setStatusLight(d.device.ip, on)),
+    );
+  }
+
+  void setButtonsLocked(DeviceSwitches d, bool locked) {
+    d.buttonsLocked = locked;
+    notifyListeners();
+    _throttle(
+      'lock:${d.device.uuid}',
+      () => _run(() => SonosApi.setButtonsLocked(d.device.ip, locked)),
+    );
+  }
+
+  Future<void> switchToTv(SonosSpeaker sp) async {
+    await _run(() => SonosApi.switchToTv(sp.ip, sp.uuid));
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await refresh();
+  }
+
   // ---------------- Grouping ----------------
 
   /// Makes [memberUuids] exactly the speakers in [group]. The group's

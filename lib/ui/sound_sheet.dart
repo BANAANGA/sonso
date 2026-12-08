@@ -3,14 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../sonos/models.dart';
 import '../sonos/sonos_controller.dart';
 
-/// Bass, treble and loudness for a group: one set of controls for the whole
-/// group, plus a set per speaker.
+/// Bass, treble and loudness for a group (one set of controls for the whole
+/// group, plus a set per speaker), and per room: TV settings for soundbars,
+/// sub settings, and hardware switches (status light, button lock).
 Future<void> showSoundSheet(
   BuildContext context,
   SonosController controller,
   SonosGroup group,
 ) {
   controller.loadEq(group.members);
+  controller.loadExtras(group.members);
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
@@ -43,11 +45,17 @@ class _SoundSheet extends StatelessWidget {
       );
     } else if (single) {
       final sp = members.first;
-      body = _EqControls(
-        eq: controller.eq[sp.uuid]!,
-        onBass: (v) => controller.setBass(sp, v),
-        onTreble: (v) => controller.setTreble(sp, v),
-        onLoudness: (v) => controller.setLoudness(sp, v),
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _EqControls(
+            eq: controller.eq[sp.uuid]!,
+            onBass: (v) => controller.setBass(sp, v),
+            onTreble: (v) => controller.setTreble(sp, v),
+            onLoudness: (v) => controller.setLoudness(sp, v),
+          ),
+          _RoomExtras(controller: controller, speaker: sp),
+        ],
       );
     } else {
       // Group controls show the leader's values (or what they all share) and
@@ -97,6 +105,7 @@ class _SoundSheet extends StatelessWidget {
                     onTreble: (v) => controller.setTreble(sp, v),
                     onLoudness: (v) => controller.setLoudness(sp, v),
                   ),
+                _RoomExtras(controller: controller, speaker: sp),
               ],
             ),
         ],
@@ -111,7 +120,7 @@ class _SoundSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Sound · ${group.label}',
+              'Sound & settings · ${group.label}',
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
@@ -206,6 +215,170 @@ class _EqSlider extends StatelessWidget {
           width: 28,
           child: Text(_signed(value), textAlign: TextAlign.end),
         ),
+      ],
+    );
+  }
+}
+
+/// TV, sub and hardware settings for one room. Sections only appear when the
+/// room's speakers support them.
+class _RoomExtras extends StatelessWidget {
+  const _RoomExtras({required this.controller, required this.speaker});
+  final SonosController controller;
+  final SonosSpeaker speaker;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final x = controller.extras[speaker.uuid];
+    if (x == null) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Center(child: LinearProgressIndicator()),
+      );
+    }
+    final ht = x.homeTheater;
+    final sub = x.sub;
+    final sp = speaker;
+
+    Widget header(String text) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        text,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+
+    String deviceName(SonosDevice d) => switch (d.role) {
+      'Room' => x.devices.length > 1 ? 'Main speaker' : sp.name,
+      'Stereo pair' => 'Second speaker',
+      _ => d.role,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ht != null) ...[
+          header('TV'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => controller.switchToTv(sp),
+              icon: const Icon(Icons.tv),
+              label: const Text('Switch to TV audio'),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Night mode'),
+            subtitle: const Text('Quieter loud sounds, clearer quiet ones'),
+            value: ht.nightMode,
+            onChanged: (v) => controller.setNightMode(sp, v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Speech enhancement'),
+            subtitle: const Text('Makes voices easier to hear'),
+            value: ht.speechEnhance,
+            onChanged: (v) => controller.setSpeechEnhance(sp, v),
+          ),
+          _IntSlider(
+            label: 'Lip sync',
+            value: ht.audioDelay,
+            min: 0,
+            max: 5,
+            signed: false,
+            onChanged: (v) => controller.setAudioDelay(sp, v),
+          ),
+          Text(
+            'Delays the sound when it runs ahead of the picture.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (sub != null) ...[
+          header('Sub'),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Sub'),
+            value: sub.enabled,
+            onChanged: (v) => controller.setSubEnabled(sp, v),
+          ),
+          _IntSlider(
+            label: 'Level',
+            value: sub.level,
+            min: -15,
+            max: 15,
+            onChanged: sub.enabled
+                ? (v) => controller.setSubLevel(sp, v)
+                : null,
+          ),
+        ],
+        if (x.devices.isNotEmpty) header('Hardware'),
+        for (final d in x.devices) ...[
+          if (x.devices.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                deviceName(d.device),
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Status light'),
+            value: d.statusLight,
+            onChanged: (v) => controller.setStatusLight(d, v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Lock touch controls'),
+            subtitle: const Text('Ignore the buttons on the speaker'),
+            value: d.buttonsLocked,
+            onChanged: (v) => controller.setButtonsLocked(d, v),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _IntSlider extends StatelessWidget {
+  const _IntSlider({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.signed = true,
+  });
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final bool signed;
+  final ValueChanged<int>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = signed ? _signed(value) : '$value';
+    return Row(
+      children: [
+        SizedBox(width: 72, child: Text(label)),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max).toDouble(),
+            min: min.toDouble(),
+            max: max.toDouble(),
+            divisions: max - min,
+            label: text,
+            onChanged: onChanged == null ? null : (v) => onChanged!(v.round()),
+          ),
+        ),
+        SizedBox(width: 28, child: Text(text, textAlign: TextAlign.end)),
       ],
     );
   }

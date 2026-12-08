@@ -22,7 +22,7 @@ class SonosDevice {
   final String room;
   final String ip;
 
-  /// 'Room', 'Stereo pair' or 'Home theater'.
+  /// 'Room', 'Stereo pair', 'Sub', 'Surround' or 'Home theater'.
   final String role;
 }
 
@@ -84,4 +84,44 @@ class SpeakerEq {
   /// Sonos defaults.
   static SpeakerEq get defaults =>
       SpeakerEq(bass: 0, treble: 0, loudness: true);
+}
+
+/// TV settings of a soundbar (Playbar, Beam, Arc, Ray...).
+class HomeTheaterSettings {
+  HomeTheaterSettings({
+    required this.nightMode,
+    required this.speechEnhance,
+    required this.audioDelay,
+  });
+  bool nightMode;
+  bool speechEnhance;
+
+  /// Lip sync delay, 0 to 5.
+  int audioDelay;
+}
+
+/// Sub settings, set through the room's main speaker. Level: -15 to 15.
+class SubSettings {
+  SubSettings({required this.enabled, required this.level});
+  bool enabled;
+  int level;
+}
+
+/// Switches every physical device has, hidden ones (sub) included.
+class DeviceSwitches {
+  DeviceSwitches({
+    required this.device,
+    required this.statusLight,
+    required this.buttonsLocked,
+  });
+  final SonosDevice device;
+  bool statusLight;
+  bool buttonsLocked;
+}
+
+/// Everything beyond bass/treble/loudness for one room.
+class RoomExtras {
+  HomeTheaterSettings? homeTheater;
+  SubSettings? sub;
+  List<DeviceSwitches> devices = [];
 }

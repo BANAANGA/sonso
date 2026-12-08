@@ -11,6 +11,9 @@ Runs on **Linux desktop** and **Android** (iOS planned).
 - **One card per group** with album art, title and artist, and play/pause/next/previous.
 - **Volume**: group volume that keeps the balance between speakers, plus per-speaker volume and mute.
 - **Sound**: bass, treble and loudness per speaker, or for a whole group at once.
+- **Soundbars and sub**: switch to TV audio, night mode, speech enhancement,
+  lip sync delay, sub on/off and sub level.
+- **Hardware**: status light and touch-control lock for every device, sub included.
 - **Grouping**: tick which rooms play together, "All rooms", or "Ungroup all".
 - **Speaker info**: model, IP and MAC address, serial, firmware, connection type,
   Wi-Fi channel, noise floor, and the radio signal between Sonos devices

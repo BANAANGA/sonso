@@ -34,6 +34,12 @@ class SonosApi {
     final devices = <SonosDevice>[];
     final seen = <String>{};
     for (final m in doc.findAllElements('ZoneGroupMember')) {
+      // "RINCON_A:LF,RF;RINCON_S:SW" -> which satellite plays which channel.
+      final channels = <String, String>{
+        for (final part in (m.getAttribute('HTSatChanMapSet') ?? '').split(';'))
+          if (part.contains(':'))
+            part.split(':').first: part.split(':').sublist(1).join(':'),
+      };
       void add(XmlElement e, String role) {
         final uuid = e.getAttribute('UUID') ?? '';
         final ip = Uri.tryParse(e.getAttribute('Location') ?? '')?.host ?? '';
@@ -50,7 +56,15 @@ class SonosApi {
 
       add(m, m.getAttribute('Invisible') == '1' ? 'Stereo pair' : 'Room');
       for (final s in m.findElements('Satellite')) {
-        add(s, 'Home theater');
+        final ch = channels[s.getAttribute('UUID')] ?? '';
+        add(
+          s,
+          ch.contains('SW')
+              ? 'Sub'
+              : (ch.contains('LR') || ch.contains('RR'))
+              ? 'Surround'
+              : 'Home theater',
+        );
       }
     }
     devices.sort((a, b) {
@@ -240,6 +254,66 @@ class SonosApi {
     'SetLoudness',
     {'InstanceID': 0, 'Channel': 'Master', 'DesiredLoudness': on ? 1 : 0},
   );
+
+  // ---------------- Home theater & device settings ----------------
+
+  /// Reads one RenderingControl EQ value (NightMode, DialogLevel, SubGain, ...).
+  static Future<int> getEqValue(String ip, String type) async {
+    final out = await soapCall(ip, SonosService.renderingControl, 'GetEQ', {
+      'InstanceID': 0,
+      'EQType': type,
+    });
+    return int.tryParse(out['CurrentValue'] ?? '') ?? 0;
+  }
+
+  static Future<void> setEqValue(String ip, String type, int value) => soapCall(
+    ip,
+    SonosService.renderingControl,
+    'SetEQ',
+    {'InstanceID': 0, 'EQType': type, 'DesiredValue': value},
+  );
+
+  static Future<bool> getStatusLight(String ip) async {
+    final out = await soapCall(
+      ip,
+      SonosService.deviceProperties,
+      'GetLEDState',
+    );
+    return out['CurrentLEDState'] == 'On';
+  }
+
+  static Future<void> setStatusLight(String ip, bool on) => soapCall(
+    ip,
+    SonosService.deviceProperties,
+    'SetLEDState',
+    {'DesiredLEDState': on ? 'On' : 'Off'},
+  );
+
+  static Future<bool> getButtonsLocked(String ip) async {
+    final out = await soapCall(
+      ip,
+      SonosService.deviceProperties,
+      'GetButtonLockState',
+    );
+    return out['CurrentButtonLockState'] == 'On';
+  }
+
+  static Future<void> setButtonsLocked(String ip, bool locked) => soapCall(
+    ip,
+    SonosService.deviceProperties,
+    'SetButtonLockState',
+    {'DesiredButtonLockState': locked ? 'On' : 'Off'},
+  );
+
+  /// Plays the soundbar's TV input (HDMI ARC or optical) and starts playback.
+  static Future<void> switchToTv(String ip, String uuid) async {
+    await soapCall(ip, SonosService.avTransport, 'SetAVTransportURI', {
+      'InstanceID': 0,
+      'CurrentURI': 'x-sonos-htastream:$uuid:spdif',
+      'CurrentURIMetaData': '',
+    });
+    await play(ip);
+  }
 
   // ---------------- Volume ----------------
 

@@ -64,7 +64,7 @@ class GroupCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Sound (bass, treble)',
+                  tooltip: 'Sound & settings',
                   icon: const Icon(Icons.tune),
                   onPressed: () => showSoundSheet(context, controller, group),
                 ),

@@ -12,7 +12,10 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 90, bottom: navBar * 3);
-    tester.view.viewPadding = const FakeViewPadding(top: 90, bottom: navBar * 3);
+    tester.view.viewPadding = const FakeViewPadding(
+      top: 90,
+      bottom: navBar * 3,
+    );
     addTearDown(tester.view.reset);
 
     final c = SonosController();
@@ -22,7 +25,9 @@ void main() {
         SonosGroup(
           id: 'g$i',
           coordinatorUuid: 'u$i',
-          members: [SonosSpeaker(uuid: 'u$i', name: 'Room $i', ip: '10.0.0.$i')],
+          members: [
+            SonosSpeaker(uuid: 'u$i', name: 'Room $i', ip: '10.0.0.$i'),
+          ],
         ),
     ];
 
@@ -34,7 +39,10 @@ void main() {
     );
     // Scroll as far as it goes.
     await tester.fling(
-        find.byType(SingleChildScrollView), const Offset(0, -3000), 3000);
+      find.byType(SingleChildScrollView),
+      const Offset(0, -3000),
+      3000,
+    );
     await tester.pumpAndSettle();
 
     final screenHeight = tester.view.physicalSize.height / 3;

@@ -13,6 +13,7 @@ enum SonosService {
     '/MediaRenderer/GroupRenderingControl/Control',
   ),
   zoneGroupTopology('ZoneGroupTopology', '/ZoneGroupTopology/Control'),
+  deviceProperties('DeviceProperties', '/DeviceProperties/Control'),
   contentDirectory('ContentDirectory', '/MediaServer/ContentDirectory/Control');
 
   const SonosService(this.name, this.controlPath);
