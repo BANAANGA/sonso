@@ -29,19 +29,18 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
   ),
   AppThemeId.sonosToday: AppThemeInfo(
     name: 'Modern',
-    description:
-        'Inspired by the current Sonos app: warm neutrals, pill buttons',
+    description: 'Warm neutrals and pill-shaped buttons',
     swatch: [Color(0xFFF3EFE8), Color(0xFFFFFFFF), Color(0xFF1A1A1A)],
   ),
   AppThemeId.sonosS2: AppThemeInfo(
     name: 'S2',
-    description: 'Inspired by the 2020–2024 Sonos app: black and white',
+    description: 'High-contrast black and white',
     swatch: [Color(0xFF000000), Color(0xFF1C1C1C), Color(0xFFFFFFFF)],
     darkOnly: true,
   ),
   AppThemeId.sonosClassic: AppThemeInfo(
     name: 'Classic',
-    description: 'Inspired by the older Sonos Controller: grey with amber',
+    description: 'Grey with amber accents and square corners',
     swatch: [Color(0xFF2B2B2B), Color(0xFF3A3A3A), Color(0xFFF2A33A)],
   ),
   AppThemeId.spotify: AppThemeInfo(
