@@ -198,6 +198,49 @@ class SonosApi {
     }
   }
 
+  // ---------------- Sound (EQ) ----------------
+  // Per speaker. Bass and treble run from -10 to 10. Subs and surrounds
+  // don't support these (UPnP error 803).
+
+  static Future<SpeakerEq> getEq(String ip) async {
+    final r = await Future.wait([
+      soapCall(ip, SonosService.renderingControl, 'GetBass', {'InstanceID': 0}),
+      soapCall(ip, SonosService.renderingControl, 'GetTreble', {
+        'InstanceID': 0,
+      }),
+      soapCall(ip, SonosService.renderingControl, 'GetLoudness', {
+        'InstanceID': 0,
+        'Channel': 'Master',
+      }),
+    ]);
+    return SpeakerEq(
+      bass: int.tryParse(r[0]['CurrentBass'] ?? '') ?? 0,
+      treble: int.tryParse(r[1]['CurrentTreble'] ?? '') ?? 0,
+      loudness: r[2]['CurrentLoudness'] == '1',
+    );
+  }
+
+  static Future<void> setBass(String ip, int bass) => soapCall(
+    ip,
+    SonosService.renderingControl,
+    'SetBass',
+    {'InstanceID': 0, 'DesiredBass': bass.clamp(-10, 10)},
+  );
+
+  static Future<void> setTreble(String ip, int treble) => soapCall(
+    ip,
+    SonosService.renderingControl,
+    'SetTreble',
+    {'InstanceID': 0, 'DesiredTreble': treble.clamp(-10, 10)},
+  );
+
+  static Future<void> setLoudness(String ip, bool on) => soapCall(
+    ip,
+    SonosService.renderingControl,
+    'SetLoudness',
+    {'InstanceID': 0, 'Channel': 'Master', 'DesiredLoudness': on ? 1 : 0},
+  );
+
   // ---------------- Volume ----------------
 
   static Future<int> getVolume(String ip) async {

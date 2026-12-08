@@ -243,6 +243,90 @@ class SonosController extends ChangeNotifier {
   void _throttle(String key, Future<void> Function() send) =>
       _throttles.putIfAbsent(key, _Throttle.new).call(send);
 
+  // ---------------- Sound (EQ) ----------------
+
+  /// Sound settings per speaker uuid, loaded on demand by [loadEq].
+  final Map<String, SpeakerEq> eq = {};
+
+  /// IPs that share a room's sound settings: the speaker itself plus the
+  /// hidden half of a stereo pair. Subs and surrounds have their own levels.
+  List<String> _eqIps(SonosSpeaker sp) => [
+    sp.ip,
+    for (final d in devices)
+      if (d.role == 'Stereo pair' && d.room == sp.name && d.ip != sp.ip) d.ip,
+  ];
+
+  Future<void> loadEq(Iterable<SonosSpeaker> speakers) async {
+    await Future.wait(
+      speakers.map((sp) async {
+        try {
+          eq[sp.uuid] = await SonosApi.getEq(sp.ip);
+        } catch (_) {
+          // Leave it out; the UI shows the speaker as unavailable.
+        }
+      }),
+    );
+    notifyListeners();
+  }
+
+  void setBass(SonosSpeaker sp, int bass) {
+    eq[sp.uuid]?.bass = bass;
+    notifyListeners();
+    _throttle('bass:${sp.uuid}', () async {
+      for (final ip in _eqIps(sp)) {
+        await _run(() => SonosApi.setBass(ip, bass));
+      }
+    });
+  }
+
+  void setTreble(SonosSpeaker sp, int treble) {
+    eq[sp.uuid]?.treble = treble;
+    notifyListeners();
+    _throttle('treble:${sp.uuid}', () async {
+      for (final ip in _eqIps(sp)) {
+        await _run(() => SonosApi.setTreble(ip, treble));
+      }
+    });
+  }
+
+  void setLoudness(SonosSpeaker sp, bool on) {
+    eq[sp.uuid]?.loudness = on;
+    notifyListeners();
+    _throttle('loud:${sp.uuid}', () async {
+      for (final ip in _eqIps(sp)) {
+        await _run(() => SonosApi.setLoudness(ip, on));
+      }
+    });
+  }
+
+  /// Group versions: apply the same value to every speaker in the group.
+  void setGroupBass(SonosGroup g, int bass) {
+    for (final m in g.members) {
+      setBass(m, bass);
+    }
+  }
+
+  void setGroupTreble(SonosGroup g, int treble) {
+    for (final m in g.members) {
+      setTreble(m, treble);
+    }
+  }
+
+  void setGroupLoudness(SonosGroup g, bool on) {
+    for (final m in g.members) {
+      setLoudness(m, on);
+    }
+  }
+
+  void resetEq(Iterable<SonosSpeaker> speakers) {
+    final d = SpeakerEq.defaults;
+    for (final sp in speakers) {
+      setBass(sp, d.bass);
+      setTreble(sp, d.treble);
+      setLoudness(sp, d.loudness);
+    }
+  }
+
   // ---------------- Grouping ----------------
 
   /// Makes [memberUuids] exactly the speakers in [group]. The group's

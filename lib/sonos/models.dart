@@ -73,3 +73,15 @@ class GroupState {
   final Map<String, int> volumes = {}; // by speaker uuid
   final Map<String, bool> muted = {}; // by speaker uuid
 }
+
+/// A speaker's sound settings. Bass and treble run from -10 to 10.
+class SpeakerEq {
+  SpeakerEq({required this.bass, required this.treble, required this.loudness});
+  int bass;
+  int treble;
+  bool loudness;
+
+  /// Sonos defaults.
+  static SpeakerEq get defaults =>
+      SpeakerEq(bass: 0, treble: 0, loudness: true);
+}

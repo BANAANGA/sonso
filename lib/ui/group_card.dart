@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../sonos/models.dart';
 import '../sonos/sonos_controller.dart';
 import 'group_sheet.dart';
+import 'sound_sheet.dart';
 
 class GroupCard extends StatelessWidget {
   const GroupCard({super.key, required this.controller, required this.group});
@@ -61,6 +62,11 @@ class GroupCard extends StatelessWidget {
                         ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Sound (bass, treble)',
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => showSoundSheet(context, controller, group),
                 ),
                 IconButton(
                   tooltip: 'Group speakers',

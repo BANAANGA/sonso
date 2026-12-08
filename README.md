@@ -10,6 +10,7 @@ Runs on **Linux desktop** and **Android** (iOS planned).
 - **Finds your speakers automatically** on the local network (SSDP), or connect by IP address.
 - **One card per group** with album art, title and artist, and play/pause/next/previous.
 - **Volume**: group volume that keeps the balance between speakers, plus per-speaker volume and mute.
+- **Sound**: bass, treble and loudness per speaker, or for a whole group at once.
 - **Grouping**: tick which rooms play together, "All rooms", or "Ungroup all".
 - **Speaker info**: model, IP and MAC address, serial, firmware, connection type,
   Wi-Fi channel, noise floor, and the radio signal between Sonos devices
