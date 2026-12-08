@@ -13,10 +13,14 @@ Future<void> main() async {
     final state = await SonosApi.getPlayState(c);
     final track = await SonosApi.getTrack(c);
     final gv = await SonosApi.getGroupVolume(c);
-    print('\n[${g.label}] ${state.name}, group vol $gv'
-        '${track != null ? ' — ${track.artist} · ${track.title}' : ''}');
+    print(
+      '\n[${g.label}] ${state.name}, group vol $gv'
+      '${track != null ? ' — ${track.artist} · ${track.title}' : ''}',
+    );
     for (final m in g.members) {
-      print('   ${m.name.padRight(20)} ${m.ip.padRight(15)} vol ${await SonosApi.getVolume(m.ip)}');
+      print(
+        '   ${m.name.padRight(20)} ${m.ip.padRight(15)} vol ${await SonosApi.getVolume(m.ip)}',
+      );
     }
   }
 }

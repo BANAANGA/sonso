@@ -5,11 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sonos/sonos_controller.dart';
 import '../sonos/speaker_info.dart';
+import 'app_version.dart';
 
 /// Network and hardware details for every Sonos device, hidden ones included.
 class SpeakersInfoPage extends StatefulWidget {
-  const SpeakersInfoPage({super.key, required this.controller});
+  const SpeakersInfoPage({super.key, required this.controller, this.loadInfos});
   final SonosController controller;
+
+  /// Replaces reading the real speakers (tests and demo screenshots).
+  final Future<List<SpeakerInfo>> Function()? loadInfos;
 
   @override
   State<SpeakersInfoPage> createState() => _SpeakersInfoPageState();
@@ -34,9 +38,9 @@ class _SpeakersInfoPageState extends State<SpeakersInfoPage> {
   }
 
   Future<void> _load() async {
-    final infos = await Future.wait(
-      widget.controller.devices.map(fetchSpeakerInfo),
-    );
+    final infos =
+        await widget.loadInfos?.call() ??
+        await Future.wait(widget.controller.devices.map(fetchSpeakerInfo));
     if (!mounted) return;
     setState(() {
       _infos = infos;
@@ -44,7 +48,7 @@ class _SpeakersInfoPageState extends State<SpeakersInfoPage> {
     });
   }
 
-  /// Names a peer MAC from the radio table, e.g. "Woonkamer (Sub)".
+  /// Names a peer MAC from the radio table, e.g. "Living Room (Sub)".
   String _peerName(String mac) {
     for (final i in _infos) {
       final own = i.mac ?? macFromUuid(i.device.uuid);
@@ -113,6 +117,10 @@ class _SpeakersInfoPageState extends State<SpeakersInfoPage> {
                                 ),
                               ),
                           ],
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(8, 20, 8, 8),
+                          child: Center(child: AppVersionText()),
                         ),
                       ],
                     ),

@@ -1,14 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../sonos/sonos_controller.dart';
+import '../settings/app_settings.dart';
 import '../spotify/spotify_auth.dart';
 import 'group_card.dart';
+import 'settings_page.dart';
 import 'speakers_info_page.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.controller, this.spotify});
+  const HomePage({
+    super.key,
+    required this.controller,
+    this.spotify,
+    this.settings,
+  });
   final SonosController controller;
   final SpotifyAuth? spotify;
+  final AppSettings? settings;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +28,17 @@ class HomePage extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Sonso'),
             actions: [
+              if (settings != null)
+                IconButton(
+                  tooltip: 'Settings',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          SettingsPage(settings: settings!, spotify: spotify),
+                    ),
+                  ),
+                ),
               IconButton(
                 tooltip: 'Speaker info',
                 icon: const Icon(Icons.info_outline),

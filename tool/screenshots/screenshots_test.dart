@@ -1,0 +1,367 @@
+// Renders the README screenshots from made-up demo data (no real speakers,
+// addresses or accounts). Regenerate with:
+//   flutter test tool/screenshots/screenshots_test.dart --update-goldens
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sonso/settings/app_settings.dart';
+import 'package:sonso/sonos/models.dart';
+import 'package:sonso/sonos/music.dart';
+import 'package:sonso/sonos/sonos_controller.dart';
+import 'package:sonso/sonos/speaker_info.dart';
+import 'package:sonso/spotify/spotify_auth.dart';
+import 'package:sonso/ui/home_page.dart';
+import 'package:sonso/ui/music_page.dart';
+import 'package:sonso/ui/settings_page.dart';
+import 'package:sonso/ui/speakers_info_page.dart';
+import 'package:sonso/ui/themes.dart';
+
+const _out = '../../docs/screenshots';
+
+// ---------------- Demo data (all invented) ----------------
+
+const living = SonosSpeaker(
+  uuid: 'D1',
+  name: 'Living Room',
+  ip: '192.168.1.21',
+);
+const dining = SonosSpeaker(
+  uuid: 'D2',
+  name: 'Dining Room',
+  ip: '192.168.1.22',
+);
+const kitchen = SonosSpeaker(uuid: 'D3', name: 'Kitchen', ip: '192.168.1.23');
+const bedroom = SonosSpeaker(uuid: 'D4', name: 'Bedroom', ip: '192.168.1.24');
+const office = SonosSpeaker(uuid: 'D5', name: 'Office', ip: '192.168.1.25');
+
+SonosController demoController() {
+  final c = SonosController();
+  final lr = SonosGroup(
+    id: 'g1',
+    coordinatorUuid: 'D1',
+    members: const [living, dining],
+  );
+  final kt = SonosGroup(
+    id: 'g2',
+    coordinatorUuid: 'D3',
+    members: const [kitchen],
+  );
+  final br = SonosGroup(
+    id: 'g3',
+    coordinatorUuid: 'D4',
+    members: const [bedroom],
+  );
+  final of = SonosGroup(
+    id: 'g4',
+    coordinatorUuid: 'D5',
+    members: const [office],
+  );
+  c.groups = [br, kt, lr, of];
+  c.devices = const [
+    SonosDevice(uuid: 'D4', room: 'Bedroom', ip: '192.168.1.24', role: 'Room'),
+    SonosDevice(
+      uuid: 'D2',
+      room: 'Dining Room',
+      ip: '192.168.1.22',
+      role: 'Room',
+    ),
+    SonosDevice(uuid: 'D3', room: 'Kitchen', ip: '192.168.1.23', role: 'Room'),
+    SonosDevice(
+      uuid: 'D1',
+      room: 'Living Room',
+      ip: '192.168.1.21',
+      role: 'Room',
+    ),
+    SonosDevice(
+      uuid: 'D6',
+      room: 'Living Room',
+      ip: '192.168.1.26',
+      role: 'Sub',
+    ),
+    SonosDevice(uuid: 'D5', room: 'Office', ip: '192.168.1.25', role: 'Room'),
+  ];
+
+  c.stateOf(lr)
+    ..playState = PlayState.playing
+    ..track = const TrackInfo(
+      title: 'Golden Hour Drive',
+      artist: 'The Example Band',
+      album: 'Demo Album',
+    )
+    ..groupVolume = 32
+    ..volumes.addAll({'D1': 35, 'D2': 28});
+  c.stateOf(kt)
+    ..playState = PlayState.paused
+    ..track = const TrackInfo(
+      title: 'Morning Coffee',
+      artist: 'Placeholder Trio',
+      album: '',
+    )
+    ..groupVolume = 18
+    ..volumes['D3'] = 18;
+  c.stateOf(br)
+    ..playState = PlayState.playing
+    ..track = const TrackInfo(
+      title: 'TV',
+      artist: '',
+      album: '',
+      kind: TrackKind.tv,
+    )
+    ..groupVolume = 24
+    ..volumes['D4'] = 24;
+  c.stateOf(of)
+    ..groupVolume = 12
+    ..volumes['D5'] = 12;
+
+  c.eq['D1'] = SpeakerEq(bass: 2, treble: -1, loudness: true);
+  c.favorites = const [
+    SonosFavorite(
+      title: 'Weekend Mix',
+      description: 'Spotify',
+      uri: 'x-rincon-cpcontainer:demo1',
+      metadata: '',
+    ),
+    SonosFavorite(
+      title: 'Dinner Jazz',
+      description: 'Spotify',
+      uri: 'x-rincon-cpcontainer:demo2',
+      metadata: '',
+    ),
+    SonosFavorite(
+      title: 'Focus Beats',
+      description: 'Spotify',
+      uri: 'x-rincon-cpcontainer:demo3',
+      metadata: '',
+    ),
+    SonosFavorite(
+      title: 'City Radio',
+      description: 'Radio station',
+      uri: 'x-sonosapi-stream:demo',
+      metadata: '',
+    ),
+  ];
+  return c;
+}
+
+/// Fake hardware details: documentation IPs and locally administered MACs.
+Future<List<SpeakerInfo>> demoInfos(SonosController c) async {
+  final models = {
+    'D1': ('Arc', 'S19'),
+    'D2': ('One', 'S18'),
+    'D3': ('Era 100', 'S39'),
+    'D4': ('Beam', 'S31'),
+    'D5': ('Five', 'S29'),
+    'D6': ('Sub', 'S25'),
+  };
+  // Locally administered MACs (02:...) that never belong to real hardware.
+  String mac(int n) => '02:00:5E:0$n:10:0$n';
+  final all = c.devices;
+  return [
+    for (final (n, d) in all.indexed)
+      SpeakerInfo(device: d)
+        ..model = models[d.uuid]!.$1
+        ..modelNumber = models[d.uuid]!.$2
+        ..displayName = models[d.uuid]!.$1
+        ..mac = mac(n + 1)
+        ..serial = '02-00-5E-0${n + 1}-10-0${n + 1}:A'
+        ..softwareVersion = '99.0-00000'
+        ..hardwareVersion = '1.0.0.0-1.0'
+        ..connection = d.role == 'Sub' ? 'Home Theater' : 'WiFi'
+        ..wifiMode = d.role == 'Sub'
+            ? 'Linked to home theater'
+            : 'Connected to your router'
+        ..wifiChannel = 6
+        ..frequencyMhz = 2437
+        ..noiseFloorDbm = -97 - n
+        ..peers = [
+          PeerSignal(
+            mac: mac((n + 1) % all.length + 1),
+            from: 44 - n * 2,
+            to: 46 - n * 2,
+          ),
+          PeerSignal(
+            mac: mac((n + 2) % all.length + 1),
+            from: 27 - n * 3,
+            to: 25 - n * 3,
+          ),
+        ],
+  ];
+}
+
+// ---------------- Rendering ----------------
+
+Future<void> _loadFonts() async {
+  final sdk =
+      Platform.environment['FLUTTER_ROOT'] ??
+      '${Platform.environment['HOME']}/flutter';
+  final dir = '$sdk/bin/cache/artifacts/material_fonts';
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      final bytes = File('$dir/$f').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    }
+    await loader.load();
+  }
+
+  await load('Roboto', [
+    'Roboto-Regular.ttf',
+    'Roboto-Medium.ttf',
+    'Roboto-Bold.ttf',
+  ]);
+  await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+}
+
+Future<void> _shoot(
+  WidgetTester tester,
+  String name,
+  AppThemeId theme,
+  Brightness brightness,
+  Widget home, {
+  Future<void> Function()? then,
+}) async {
+  tester.view.physicalSize = const Size(1080, 2280);
+  tester.view.devicePixelRatio = 2.7;
+  tester.view.padding = const FakeViewPadding(top: 70, bottom: 60);
+  tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 60);
+  addTearDown(tester.view.reset);
+
+  debugDisableShadows = false;
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(theme, brightness),
+      home: home,
+    ),
+  );
+  await tester.pumpAndSettle();
+  if (then != null) await then();
+  await tester.pumpAndSettle();
+  await expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('$_out/$name.png'),
+  );
+  debugDisableShadows = true;
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadFonts();
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Sonso',
+      packageName: 'net.sonso.sonso',
+      version: '0.5.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+  });
+
+  testWidgets('home', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'home',
+      AppThemeId.standard,
+      Brightness.light,
+      HomePage(controller: c, settings: AppSettings()),
+    );
+  });
+
+  testWidgets('home in Sonos-today style', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'theme-sonos-today',
+      AppThemeId.sonosToday,
+      Brightness.light,
+      HomePage(controller: c, settings: AppSettings()),
+    );
+  });
+
+  testWidgets('home in Spotify style', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'theme-spotify',
+      AppThemeId.spotify,
+      Brightness.dark,
+      HomePage(controller: c, settings: AppSettings()),
+    );
+  });
+
+  testWidgets('home in Sonos classic style', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'theme-sonos-classic',
+      AppThemeId.sonosClassic,
+      Brightness.dark,
+      HomePage(controller: c, settings: AppSettings()),
+    );
+  });
+
+  testWidgets('sound and settings', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'sound-settings',
+      AppThemeId.standard,
+      Brightness.light,
+      HomePage(controller: c, settings: AppSettings()),
+      then: () async {
+        await t.tap(find.byTooltip('Sound & settings').at(2)); // Living Room
+        await t.pumpAndSettle();
+        c.extras['D1'] = RoomExtras()
+          ..homeTheater = HomeTheaterSettings(
+            nightMode: true,
+            speechEnhance: false,
+            audioDelay: 1,
+          )
+          ..sub = SubSettings(enabled: true, level: 3);
+        c.extras['D2'] = RoomExtras();
+        c.setNightMode(living, true);
+        await t.pumpAndSettle();
+        await t.tap(find.text('Living Room'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('music', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'music',
+      AppThemeId.standard,
+      Brightness.light,
+      MusicPage(controller: c, group: c.groups[2], spotify: SpotifyAuth()),
+    );
+  });
+
+  testWidgets('speaker info', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'speaker-info',
+      AppThemeId.standard,
+      Brightness.light,
+      SpeakersInfoPage(controller: c, loadInfos: () => demoInfos(c)),
+    );
+  });
+
+  testWidgets('settings', (t) async {
+    await _shoot(
+      t,
+      'settings',
+      AppThemeId.standard,
+      Brightness.light,
+      SettingsPage(settings: AppSettings(), spotify: SpotifyAuth()),
+    );
+  });
+}

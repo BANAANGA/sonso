@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'settings/app_settings.dart';
+import 'share/share_receiver.dart';
 import 'sonos/sonos_controller.dart';
 import 'spotify/spotify_auth.dart';
+import 'spotify/spotify_links.dart';
 import 'ui/home_page.dart';
+import 'ui/play_link_sheet.dart';
+import 'ui/themes.dart';
 
 void main() {
   runApp(const SonsoApp());
@@ -18,30 +25,78 @@ class SonsoApp extends StatefulWidget {
 class _SonsoAppState extends State<SonsoApp> {
   final controller = SonosController();
   final spotify = SpotifyAuth();
+  final settings = AppSettings();
+  final shares = ShareReceiver();
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<String>? _shareSub;
 
   @override
   void initState() {
     super.initState();
     controller.start();
-    spotify.init();
+    _startSettingsAndSpotify();
+    _shareSub = shares.shares.listen(_onShared);
+    shares.start();
+  }
+
+  Future<void> _startSettingsAndSpotify() async {
+    await settings.load();
+    spotify.restoreClientId(settings.spotifyClientId);
+    await spotify.init();
+  }
+
+  /// "Share → Sonso" from the Spotify app: ask which group should play it.
+  Future<void> _onShared(String text) async {
+    final ref = await resolveSpotifyLink(text);
+    if (ref == null) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text('That is not a Spotify link')),
+      );
+      return;
+    }
+    // Wait (briefly) for the first speaker search after a cold start.
+    for (var i = 0; i < 50 && controller.groups.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    await showPlayLinkSheet(context, controller, ref);
   }
 
   @override
   void dispose() {
+    _shareSub?.cancel();
+    shares.dispose();
     controller.dispose();
     spotify.dispose();
+    settings.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF2E7D6B);
-    return MaterialApp(
-      title: 'Sonso',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
-      darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
-      home: HomePage(controller: controller, spotify: spotify),
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final id = settings.theme;
+        return MaterialApp(
+          title: 'Sonso',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: _navigatorKey,
+          scaffoldMessengerKey: _messengerKey,
+          theme: buildTheme(id, Brightness.light),
+          darkTheme: buildTheme(id, Brightness.dark),
+          themeMode: themeInfo[id]!.darkOnly
+              ? ThemeMode.dark
+              : settings.themeMode,
+          home: HomePage(
+            controller: controller,
+            spotify: spotify,
+            settings: settings,
+          ),
+        );
+      },
     );
   }
 }

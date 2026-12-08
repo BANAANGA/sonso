@@ -5,6 +5,23 @@ Runs on **Linux desktop** and **Android** (iOS planned).
 
 > Unofficial: Sonso is not affiliated with or endorsed by Sonos, Inc.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/home.png" width="200" alt="Groups and now playing">
+  <img src="docs/screenshots/sound-settings.png" width="200" alt="Sound and soundbar settings">
+  <img src="docs/screenshots/music.png" width="200" alt="Sonos Favorites">
+  <img src="docs/screenshots/speaker-info.png" width="200" alt="Speaker info">
+</p>
+<p>
+  <img src="docs/screenshots/settings.png" width="200" alt="Settings">
+  <img src="docs/screenshots/theme-sonos-today.png" width="200" alt="Sonos today theme">
+  <img src="docs/screenshots/theme-sonos-classic.png" width="200" alt="Sonos classic theme">
+  <img src="docs/screenshots/theme-spotify.png" width="200" alt="Spotify style theme">
+</p>
+
+The screenshots show made-up demo rooms and tracks.
+
 ## Features
 
 - **Finds your speakers automatically** on the local network (SSDP), or connect by IP address.
@@ -22,18 +39,34 @@ Runs on **Linux desktop** and **Android** (iOS planned).
 
 - **Music**: play your **Sonos Favorites** (playlists, radio stations) or your
   **Spotify playlists and albums** on any group, in order or shuffled.
+- **Spotify links without logging in**: share a playlist, album or song from
+  the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and
+  pick the group to play it on.
+- **Themes**: Sonso, Sonos today, Sonos S2, Sonos classic and Spotify style,
+  each in light or dark where it makes sense (Settings, the gear icon).
+- **App version** is shown in Settings and at the bottom of the speaker info page.
 
 ### About Spotify
 
 Your speakers play Spotify with the account that is linked in the Sonos app
-(Settings → Services in the Sonos app), so link Spotify there first. Sonso only
-uses your Spotify login to show your playlists and albums.
+(Settings → Services in the Sonos app), so link Spotify there first.
 
-The app's Spotify registration is in development mode, so only Spotify accounts
-added to it can log in. If you build Sonso yourself, create your own app at
-[developer.spotify.com](https://developer.spotify.com/dashboard) with redirect
-URIs `sonso://callback` and `http://127.0.0.1:43821/callback`, and put its
-client ID in `lib/spotify/spotify_auth.dart`.
+**Shared and pasted links** play without any Spotify login: Sonso hands the
+link to your speakers, and they play it with their own linked account.
+
+**Logging in** is only needed to browse your playlists and albums. Sonso's
+built-in Spotify registration is in Spotify's development mode, which allows
+only a handful of invited accounts (about 5) and requires the owner to have
+Premium. Spotify only lifts that limit for large organizations, so the
+built-in login is unlikely to work for you. Use your own Client ID instead
+(free, takes a few minutes):
+
+1. Go to the [Spotify developer dashboard](https://developer.spotify.com/dashboard)
+   and create an app (choose **Web API**).
+2. Add the redirect URIs `sonso://callback` and `http://127.0.0.1:43821/callback`.
+3. Copy the app's **Client ID**.
+4. In Sonso, open **Settings → Use your own Spotify Client ID**, paste it and
+   tap **Save**, then connect.
 
 ## How it works
 
@@ -148,7 +181,15 @@ dart run tool/probe.dart         # read-only: list groups, volume, now playing
 dart run tool/info_probe.dart    # read-only: print speaker info
 ```
 
+The README screenshots are rendered from demo data (no speakers needed):
+
+```bash
+flutter test tool/screenshots/screenshots_test.dart --update-goldens
+```
+
 Code layout:
 
 - `lib/sonos/` – discovery, SOAP calls, topology, speaker info, app state
-- `lib/ui/` – screens and widgets
+- `lib/spotify/` – Spotify login, library and link parsing
+- `lib/settings/` – saved preferences (theme, Client ID)
+- `lib/ui/` – screens, widgets and themes

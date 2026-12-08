@@ -28,6 +28,12 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- "Share → Sonso" from the Spotify app (or anywhere). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
             <!-- Spotify login returns to the app through sonso://callback. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sonos/models.dart';
 import '../sonos/sonos_controller.dart';
 import '../spotify/spotify_api.dart';
 import '../spotify/spotify_auth.dart';
+import '../spotify/spotify_links.dart';
 
 /// Pick something to play on [group]: Sonos Favorites or the user's Spotify
 /// playlists and albums.
@@ -269,8 +271,14 @@ class _SpotifyTabState extends State<_SpotifyTab>
     super.build(context);
     return ListenableBuilder(
       listenable: widget.auth,
-      builder: (context, _) =>
-          widget.auth.loggedIn ? _library(context) : _connect(context),
+      builder: (context, _) => Column(
+        children: [
+          _LinkRow(controller: widget.controller, group: widget.group),
+          Expanded(
+            child: widget.auth.loggedIn ? _library(context) : _connect(context),
+          ),
+        ],
+      ),
     );
   }
 
@@ -468,6 +476,93 @@ class _SpotifyTabState extends State<_SpotifyTab>
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Paste a Spotify link (playlist, album or song) and play it; works without
+/// connecting Spotify.
+class _LinkRow extends StatefulWidget {
+  const _LinkRow({required this.controller, required this.group});
+  final SonosController controller;
+  final SonosGroup group;
+
+  @override
+  State<_LinkRow> createState() => _LinkRowState();
+}
+
+class _LinkRowState extends State<_LinkRow> {
+  final _text = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null) _text.text = data!.text!.trim();
+  }
+
+  Future<void> _playLink() async {
+    setState(() => _busy = true);
+    final ref = await resolveSpotifyLink(_text.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ref == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Paste a Spotify playlist, album or song link'),
+        ),
+      );
+      return;
+    }
+    await _play(
+      context,
+      widget.controller,
+      'Spotify ${spotifyTypeLabel(ref.type)}',
+      () => widget.controller.playSpotify(widget.group, ref),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _text,
+              decoration: InputDecoration(
+                hintText: 'Paste a Spotify link',
+                isDense: true,
+                prefixIcon: const Icon(Icons.link),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: 'Paste',
+                  icon: const Icon(Icons.content_paste),
+                  onPressed: _paste,
+                ),
+              ),
+              onSubmitted: (_) => _playLink(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Play link',
+            onPressed: _busy ? null : _playLink,
+            icon: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.play_arrow),
+          ),
+        ],
+      ),
     );
   }
 }

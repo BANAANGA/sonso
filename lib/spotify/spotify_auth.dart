@@ -10,9 +10,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Spotify app registered at developer.spotify.com. With PKCE the client ID
-/// is not a secret.
-const spotifyClientId = 'ae354e7ec49c4dc8ba5492a64afea264';
+/// Built-in Spotify app registered at developer.spotify.com. With PKCE the
+/// client ID is not a secret. Spotify only lets accounts that the app's owner
+/// allowlists log in, so others can enter their own Client ID in Settings.
+const defaultSpotifyClientId = 'ae354e7ec49c4dc8ba5492a64afea264';
 
 const _scopes = [
   'playlist-read-private',
@@ -30,6 +31,29 @@ const _refreshKey = 'spotify_refresh_token';
 
 /// Logs in to Spotify (OAuth 2 with PKCE) and keeps the access token fresh.
 class SpotifyAuth extends ChangeNotifier {
+  String _clientId = defaultSpotifyClientId;
+  String get clientId => _clientId;
+
+  /// Sets the Client ID saved in settings, at startup (keeps the login).
+  void restoreClientId(String? id) {
+    _clientId = (id == null || id.trim().isEmpty)
+        ? defaultSpotifyClientId
+        : id.trim();
+  }
+
+  bool get usesOwnClientId => _clientId != defaultSpotifyClientId;
+
+  /// Switches to another Spotify app; logs out if it changed, because tokens
+  /// belong to one app.
+  Future<void> setClientId(String? id) async {
+    final next = (id == null || id.trim().isEmpty)
+        ? defaultSpotifyClientId
+        : id.trim();
+    if (next == _clientId) return;
+    _clientId = next;
+    await logout();
+  }
+
   String? _accessToken;
   DateTime _expires = DateTime.fromMillisecondsSinceEpoch(0);
   String? _refreshToken;
@@ -70,7 +94,7 @@ class SpotifyAuth extends ChangeNotifier {
           .encode(sha256.convert(ascii.encode(verifier)).bytes)
           .replaceAll('=', '');
       final authUrl = Uri.https('accounts.spotify.com', '/authorize', {
-        'client_id': spotifyClientId,
+        'client_id': _clientId,
         'response_type': 'code',
         'redirect_uri': redirectUri,
         'code_challenge_method': 'S256',
@@ -161,7 +185,7 @@ class SpotifyAuth extends ChangeNotifier {
     final res = await http.post(
       Uri.https('accounts.spotify.com', '/api/token'),
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {...body, 'client_id': spotifyClientId},
+      body: {...body, 'client_id': _clientId},
     );
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode != 200) {

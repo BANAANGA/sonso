@@ -1,0 +1,234 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Built-in looks. The Sonos- and Spotify-inspired themes only borrow the
+/// general mood (colours, shapes); they are not official designs.
+enum AppThemeId { standard, sonosToday, sonosS2, sonosClassic, spotify }
+
+class AppThemeInfo {
+  const AppThemeInfo({
+    required this.name,
+    required this.description,
+    required this.swatch,
+    this.darkOnly = false,
+  });
+  final String name;
+  final String description;
+
+  /// Background, card and accent colours for the picker preview.
+  final List<Color> swatch;
+
+  /// Ignores the light/dark setting.
+  final bool darkOnly;
+}
+
+const themeInfo = <AppThemeId, AppThemeInfo>{
+  AppThemeId.standard: AppThemeInfo(
+    name: 'Sonso',
+    description: 'The default green theme',
+    swatch: [Color(0xFFF6FBF7), Color(0xFFFFFFFF), Color(0xFF2E7D6B)],
+  ),
+  AppThemeId.sonosToday: AppThemeInfo(
+    name: 'Sonos today',
+    description:
+        'Inspired by the current Sonos app: warm neutrals, pill buttons',
+    swatch: [Color(0xFFF3EFE8), Color(0xFFFFFFFF), Color(0xFF1A1A1A)],
+  ),
+  AppThemeId.sonosS2: AppThemeInfo(
+    name: 'Sonos S2',
+    description: 'Inspired by the 2020–2024 Sonos app: black and white',
+    swatch: [Color(0xFF000000), Color(0xFF1C1C1C), Color(0xFFFFFFFF)],
+    darkOnly: true,
+  ),
+  AppThemeId.sonosClassic: AppThemeInfo(
+    name: 'Sonos classic',
+    description: 'Inspired by the older Sonos Controller: grey with amber',
+    swatch: [Color(0xFF2B2B2B), Color(0xFF3A3A3A), Color(0xFFF2A33A)],
+  ),
+  AppThemeId.spotify: AppThemeInfo(
+    name: 'Spotify style',
+    description: 'Inspired by the Spotify app: near-black with green',
+    swatch: [Color(0xFF121212), Color(0xFF1F1F1F), Color(0xFF1ED760)],
+    darkOnly: true,
+  ),
+};
+
+ThemeData buildTheme(AppThemeId id, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  return switch (id) {
+    AppThemeId.standard => ThemeData(
+      colorSchemeSeed: const Color(0xFF2E7D6B),
+      brightness: brightness,
+    ),
+    AppThemeId.sonosToday =>
+      dark
+          ? _custom(
+              brightness: Brightness.dark,
+              background: const Color(0xFF0F0F0F),
+              card: const Color(0xFF1C1B19),
+              accent: const Color(0xFFF3EFE8),
+              onAccent: const Color(0xFF111111),
+              text: const Color(0xFFF3EFE8),
+              mutedText: const Color(0xFFA39E96),
+              radius: 22,
+              pills: true,
+            )
+          : _custom(
+              brightness: Brightness.light,
+              background: const Color(0xFFF3EFE8),
+              card: const Color(0xFFFFFFFF),
+              accent: const Color(0xFF1A1A1A),
+              onAccent: const Color(0xFFFFFFFF),
+              text: const Color(0xFF1A1A1A),
+              mutedText: const Color(0xFF6E6860),
+              radius: 22,
+              pills: true,
+            ),
+    AppThemeId.sonosS2 => _custom(
+      brightness: Brightness.dark,
+      background: const Color(0xFF000000),
+      card: const Color(0xFF1C1C1C),
+      accent: const Color(0xFFFFFFFF),
+      onAccent: const Color(0xFF000000),
+      text: const Color(0xFFFFFFFF),
+      mutedText: const Color(0xFF9A9A9A),
+      radius: 10,
+      pills: false,
+    ),
+    AppThemeId.sonosClassic =>
+      dark
+          ? _custom(
+              brightness: Brightness.dark,
+              background: const Color(0xFF2B2B2B),
+              card: const Color(0xFF3A3A3A),
+              accent: const Color(0xFFF2A33A),
+              onAccent: const Color(0xFF1E1E1E),
+              text: const Color(0xFFEDEDED),
+              mutedText: const Color(0xFFB0B0B0),
+              radius: 4,
+              pills: false,
+              appBar: const Color(0xFF1E1E1E),
+            )
+          : _custom(
+              brightness: Brightness.light,
+              background: const Color(0xFFE6E6E6),
+              card: const Color(0xFFFFFFFF),
+              accent: const Color(0xFFE08A12),
+              onAccent: const Color(0xFFFFFFFF),
+              text: const Color(0xFF2B2B2B),
+              mutedText: const Color(0xFF6B6B6B),
+              radius: 4,
+              pills: false,
+              appBar: const Color(0xFF2B2B2B),
+              onAppBar: const Color(0xFFF2F2F2),
+            ),
+    AppThemeId.spotify => _custom(
+      brightness: Brightness.dark,
+      background: const Color(0xFF121212),
+      card: const Color(0xFF1F1F1F),
+      accent: const Color(0xFF1ED760),
+      onAccent: const Color(0xFF000000),
+      text: const Color(0xFFFFFFFF),
+      mutedText: const Color(0xFFB3B3B3),
+      radius: 8,
+      pills: true,
+    ),
+  };
+}
+
+ThemeData _custom({
+  required Brightness brightness,
+  required Color background,
+  required Color card,
+  required Color accent,
+  required Color onAccent,
+  required Color text,
+  required Color mutedText,
+  required double radius,
+  required bool pills,
+  Color? appBar,
+  Color? onAppBar,
+}) {
+  final base = ColorScheme.fromSeed(seedColor: accent, brightness: brightness);
+  final scheme = base.copyWith(
+    primary: accent,
+    onPrimary: onAccent,
+    secondary: accent,
+    onSecondary: onAccent,
+    surface: background,
+    onSurface: text,
+    onSurfaceVariant: mutedText,
+    surfaceContainerLowest: background,
+    surfaceContainerLow: card,
+    surfaceContainer: card,
+    surfaceContainerHigh: Color.lerp(card, text, 0.06),
+    surfaceContainerHighest: Color.lerp(card, text, 0.1),
+    secondaryContainer: Color.lerp(card, accent, 0.25),
+    onSecondaryContainer: text,
+    outline: mutedText,
+    outlineVariant: Color.lerp(card, text, 0.15),
+  );
+  final buttonShape = pills
+      ? const StadiumBorder()
+      : RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+
+  return ThemeData(
+    colorScheme: scheme,
+    brightness: brightness,
+    scaffoldBackgroundColor: background,
+    canvasColor: background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: appBar ?? background,
+      foregroundColor: onAppBar ?? text,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: CardThemeData(
+      color: card,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: onAccent,
+        shape: buttonShape,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: text,
+        shape: buttonShape,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: text, shape: buttonShape),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: accent,
+      thumbColor: accent,
+      inactiveTrackColor: Color.lerp(card, text, 0.2),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? onAccent : mutedText,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? accent
+            : Color.lerp(card, text, 0.15),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: onAppBar ?? text,
+      unselectedLabelColor: mutedText,
+      indicatorColor: accent,
+    ),
+    dividerTheme: DividerThemeData(color: Color.lerp(card, text, 0.12)),
+  );
+}

@@ -31,7 +31,7 @@ class SonosFavorite {
 class SpotifyRef {
   const SpotifyRef({required this.type, required this.id, this.title = ''});
 
-  /// 'playlist' or 'album'.
+  /// 'playlist', 'album' or 'track'.
   final String type;
   final String id;
   final String title;
@@ -127,15 +127,23 @@ class SonosMusic {
     SpotifyRef ref,
   ) {
     final enc = Uri.encodeComponent(ref.spotifyUri);
-    final key = ref.type == 'album' ? '1004206c' : '1006206c';
-    final cls = ref.type == 'album'
-        ? 'object.container.album.musicAlbum'
-        : 'object.container.playlistContainer';
-    return (
-      uri: 'x-rincon-cpcontainer:$key$enc',
-      id: '$key$enc',
-      upnpClass: cls,
-    );
+    return switch (ref.type) {
+      'track' => (
+        uri: 'x-sonos-spotify:$enc',
+        id: '00032020$enc',
+        upnpClass: 'object.item.audioItem.musicTrack',
+      ),
+      'album' => (
+        uri: 'x-rincon-cpcontainer:1004206c$enc',
+        id: '1004206c$enc',
+        upnpClass: 'object.container.album.musicAlbum',
+      ),
+      _ => (
+        uri: 'x-rincon-cpcontainer:1006206c$enc',
+        id: '1006206c$enc',
+        upnpClass: 'object.container.playlistContainer',
+      ),
+    };
   }
 
   static String spotifyMetadata(SpotifyRef ref, int serviceType) {
