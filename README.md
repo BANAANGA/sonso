@@ -20,7 +20,20 @@ Runs on **Linux desktop** and **Android** (iOS planned).
   (the numbers behind the Sonos network matrix). Includes hidden devices
   such as subs, surrounds and the second speaker of a stereo pair.
 
-Coming next: Spotify playlists.
+- **Music**: play your **Sonos Favorites** (playlists, radio stations) or your
+  **Spotify playlists and albums** on any group, in order or shuffled.
+
+### About Spotify
+
+Your speakers play Spotify with the account that is linked in the Sonos app
+(Settings → Services in the Sonos app), so link Spotify there first. Sonso only
+uses your Spotify login to show your playlists and albums.
+
+The app's Spotify registration is in development mode, so only Spotify accounts
+added to it can log in. If you build Sonso yourself, create your own app at
+[developer.spotify.com](https://developer.spotify.com/dashboard) with redirect
+URIs `sonso://callback` and `http://127.0.0.1:43821/callback`, and put its
+client ID in `lib/spotify/spotify_auth.dart`.
 
 ## How it works
 

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'discovery.dart';
 import 'models.dart';
+import 'music.dart';
 import 'sonos_api.dart';
 
 /// App-wide Sonos state: finds speakers, polls their state, and sends commands.
@@ -445,6 +446,69 @@ class SonosController extends ChangeNotifier {
     await _run(() => SonosApi.switchToTv(sp.ip, sp.uuid));
     await Future<void>.delayed(const Duration(milliseconds: 600));
     await refresh();
+  }
+
+  // ---------------- Music: favorites & Spotify ----------------
+
+  List<SonosFavorite> favorites = [];
+
+  Future<void> loadFavorites() async {
+    if (groups.isEmpty) return;
+    try {
+      favorites = await SonosMusic.getFavorites(groups.first.coordinator.ip);
+    } catch (e) {
+      error = 'Could not load Sonos Favorites: $e';
+    }
+    notifyListeners();
+  }
+
+  /// Plays a favorite on [g]. Returns false (and sets [error]) on failure.
+  Future<bool> playFavorite(
+    SonosGroup g,
+    SonosFavorite fav, {
+    bool shuffle = false,
+  }) => _playMusic(
+    g,
+    () => SonosMusic.playFavorite(
+      g.coordinator.ip,
+      g.coordinatorUuid,
+      fav,
+      shuffle: shuffle,
+    ),
+  );
+
+  /// Plays a Spotify playlist or album on [g] through the Spotify account
+  /// linked in the Sonos app.
+  Future<bool> playSpotify(
+    SonosGroup g,
+    SpotifyRef ref, {
+    bool shuffle = false,
+  }) => _playMusic(
+    g,
+    () => SonosMusic.playSpotify(
+      g.coordinator.ip,
+      g.coordinatorUuid,
+      ref,
+      shuffle: shuffle,
+    ),
+  );
+
+  Future<bool> _playMusic(SonosGroup g, Future<void> Function() play) async {
+    try {
+      await play();
+      final s = stateOf(g);
+      s.playState = PlayState.playing;
+      _touch('play:${g.coordinatorUuid}');
+      notifyListeners();
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 1)).then((_) => refresh()),
+      );
+      return true;
+    } catch (e) {
+      error = 'Could not start playback: $e';
+      notifyListeners();
+      return false;
+    }
   }
 
   // ---------------- Grouping ----------------

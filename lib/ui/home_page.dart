@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../sonos/sonos_controller.dart';
+import '../spotify/spotify_auth.dart';
 import 'group_card.dart';
 import 'speakers_info_page.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.controller});
+  const HomePage({super.key, required this.controller, this.spotify});
   final SonosController controller;
+  final SpotifyAuth? spotify;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +109,7 @@ class HomePage extends StatelessWidget {
                             key: ValueKey(g.coordinatorUuid),
                             controller: c,
                             group: g,
+                            spotify: spotify,
                           ),
                         ),
                     ],

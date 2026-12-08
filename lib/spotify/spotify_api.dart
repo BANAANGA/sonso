@@ -1,0 +1,113 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../sonos/music.dart';
+import 'spotify_auth.dart';
+
+/// A playlist or album in the user's Spotify library.
+class SpotifyItem {
+  const SpotifyItem({
+    required this.ref,
+    required this.name,
+    required this.subtitle,
+    this.imageUrl,
+  });
+  final SpotifyRef ref;
+  final String name;
+  final String subtitle;
+  final String? imageUrl;
+
+  static String? _image(Object? images) {
+    if (images is! List || images.isEmpty) return null;
+    // Spotify lists the biggest first; the smallest is enough for a list.
+    final last = images.last;
+    return last is Map ? last['url'] as String? : null;
+  }
+
+  static SpotifyItem? fromPlaylist(Map<String, dynamic> p) {
+    final id = p['id'] as String?;
+    if (id == null) return null;
+    final owner = (p['owner'] as Map?)?['display_name'] as String?;
+    final tracks =
+        (p['tracks'] as Map?)?['total'] ?? (p['items'] as Map?)?['total'];
+    return SpotifyItem(
+      ref: SpotifyRef(
+        type: 'playlist',
+        id: id,
+        title: p['name'] as String? ?? '',
+      ),
+      name: p['name'] as String? ?? 'Untitled',
+      subtitle: [
+        ?owner,
+        if (tracks is num) '${tracks.toInt()} songs',
+      ].join(' · '),
+      imageUrl: _image(p['images']),
+    );
+  }
+
+  static SpotifyItem? fromAlbum(Map<String, dynamic> a) {
+    final id = a['id'] as String?;
+    if (id == null) return null;
+    final artists = (a['artists'] as List? ?? [])
+        .map((x) => (x as Map)['name'])
+        .whereType<String>()
+        .join(', ');
+    return SpotifyItem(
+      ref: SpotifyRef(type: 'album', id: id, title: a['name'] as String? ?? ''),
+      name: a['name'] as String? ?? 'Untitled',
+      subtitle: artists,
+      imageUrl: _image(a['images']),
+    );
+  }
+}
+
+class SpotifyApi {
+  SpotifyApi(this.auth);
+  final SpotifyAuth auth;
+
+  Future<Map<String, dynamic>> _get(Uri uri) async {
+    final token = await auth.accessToken();
+    final res = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Spotify error ${res.statusCode}');
+    }
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Follows Spotify's paging until all items are read (max [limit]).
+  Future<List<Map<String, dynamic>>> _all(
+    String path, {
+    int limit = 500,
+  }) async {
+    final out = <Map<String, dynamic>>[];
+    Uri? next = Uri.https('api.spotify.com', path, {'limit': '50'});
+    while (next != null && out.length < limit) {
+      final page = await _get(next);
+      out.addAll(
+        (page['items'] as List? ?? []).whereType<Map<String, dynamic>>(),
+      );
+      final n = page['next'] as String?;
+      next = n == null ? null : Uri.parse(n);
+    }
+    return out;
+  }
+
+  Future<List<SpotifyItem>> playlists() async => [
+    for (final p in await _all('/v1/me/playlists'))
+      ?SpotifyItem.fromPlaylist(p),
+  ];
+
+  Future<List<SpotifyItem>> albums() async => [
+    for (final s in await _all('/v1/me/albums'))
+      if (s['album'] is Map<String, dynamic>)
+        ?SpotifyItem.fromAlbum(s['album'] as Map<String, dynamic>),
+  ];
+
+  Future<String?> displayName() async =>
+      (await _get(Uri.https('api.spotify.com', '/v1/me')))['display_name']
+          as String?;
+}

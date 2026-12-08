@@ -1,0 +1,473 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../sonos/models.dart';
+import '../sonos/sonos_controller.dart';
+import '../spotify/spotify_api.dart';
+import '../spotify/spotify_auth.dart';
+
+/// Pick something to play on [group]: Sonos Favorites or the user's Spotify
+/// playlists and albums.
+class MusicPage extends StatelessWidget {
+  const MusicPage({
+    super.key,
+    required this.controller,
+    required this.group,
+    this.spotify,
+  });
+  final SonosController controller;
+  final SonosGroup group;
+  final SpotifyAuth? spotify;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Play on ${group.label}'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.star_outline), text: 'Sonos Favorites'),
+              Tab(icon: Icon(Icons.queue_music), text: 'Spotify'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _FavoritesTab(controller: controller, group: group),
+            spotify == null
+                ? const Center(child: Text('Spotify is not available'))
+                : _SpotifyTab(
+                    controller: controller,
+                    group: group,
+                    auth: spotify!,
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Starts playback, then closes the page or shows what went wrong.
+Future<void> _play(
+  BuildContext context,
+  SonosController controller,
+  String title,
+  Future<bool> Function() play,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text('Starting $title…'),
+      duration: const Duration(seconds: 2),
+    ),
+  );
+  final ok = await play();
+  messenger.hideCurrentSnackBar();
+  if (ok) {
+    messenger.showSnackBar(SnackBar(content: Text('Playing $title')));
+    if (navigator.canPop()) navigator.pop();
+  } else {
+    messenger.showSnackBar(
+      SnackBar(content: Text(controller.error ?? 'Could not play $title')),
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({this.url, required this.icon});
+  final String? url;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final placeholder = Container(
+      color: scheme.surfaceContainerHighest,
+      child: Icon(icon, color: scheme.onSurfaceVariant),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox.square(
+        dimension: 48,
+        child: url == null
+            ? placeholder
+            : Image.network(
+                url!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder,
+              ),
+      ),
+    );
+  }
+}
+
+// ---------------- Sonos Favorites ----------------
+
+class _FavoritesTab extends StatefulWidget {
+  const _FavoritesTab({required this.controller, required this.group});
+  final SonosController controller;
+  final SonosGroup group;
+
+  @override
+  State<_FavoritesTab> createState() => _FavoritesTabState();
+}
+
+class _FavoritesTabState extends State<_FavoritesTab>
+    with AutomaticKeepAliveClientMixin {
+  bool _loading = true;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await widget.controller.loadFavorites();
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final c = widget.controller;
+    if (_loading && c.favorites.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (c.favorites.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'No Sonos Favorites yet.\n'
+            'Add playlists or radio stations to your favorites in the Sonos app.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        children: [
+          for (final f in c.favorites)
+            ListTile(
+              leading: _Cover(
+                url: f.artUrl,
+                icon: f.isContainer ? Icons.queue_music : Icons.radio,
+              ),
+              title: Text(f.title),
+              subtitle: Text(f.description),
+              trailing: f.isContainer
+                  ? IconButton(
+                      tooltip: 'Shuffle',
+                      icon: const Icon(Icons.shuffle),
+                      onPressed: () => _play(
+                        context,
+                        c,
+                        f.title,
+                        () => c.playFavorite(widget.group, f, shuffle: true),
+                      ),
+                    )
+                  : null,
+              onTap: () => _play(
+                context,
+                c,
+                f.title,
+                () => c.playFavorite(widget.group, f),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- Spotify ----------------
+
+enum _SpotifyView { playlists, albums }
+
+class _SpotifyTab extends StatefulWidget {
+  const _SpotifyTab({
+    required this.controller,
+    required this.group,
+    required this.auth,
+  });
+  final SonosController controller;
+  final SonosGroup group;
+  final SpotifyAuth auth;
+
+  @override
+  State<_SpotifyTab> createState() => _SpotifyTabState();
+}
+
+class _SpotifyTabState extends State<_SpotifyTab>
+    with AutomaticKeepAliveClientMixin {
+  late final SpotifyApi _api = SpotifyApi(widget.auth);
+  List<SpotifyItem>? _playlists;
+  List<SpotifyItem>? _albums;
+  String? _name;
+  String? _error;
+  bool _loading = false;
+  _SpotifyView _view = _SpotifyView.playlists;
+  String _filter = '';
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.auth.loggedIn) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Future.wait([
+        _api.playlists(),
+        _api.albums(),
+        _api.displayName(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _playlists = r[0] as List<SpotifyItem>;
+        _albums = r[1] as List<SpotifyItem>;
+        _name = r[2] as String?;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not load your library: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _login() async {
+    if (await widget.auth.login()) await _load();
+  }
+
+  Future<void> _logout() async {
+    await widget.auth.logout();
+    setState(() {
+      _playlists = null;
+      _albums = null;
+      _name = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return ListenableBuilder(
+      listenable: widget.auth,
+      builder: (context, _) =>
+          widget.auth.loggedIn ? _library(context) : _connect(context),
+    );
+  }
+
+  Widget _connect(BuildContext context) {
+    final theme = Theme.of(context);
+    final auth = widget.auth;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.queue_music, size: 56),
+              const SizedBox(height: 12),
+              Text(
+                'Connect Spotify to see your playlists and albums.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Your speakers play the music with the Spotify account that is '
+                'linked in the Sonos app.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: auth.loggingIn ? null : _login,
+                icon: auth.loggingIn
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.login),
+                label: Text(
+                  auth.loggingIn ? 'Waiting for Spotify…' : 'Connect Spotify',
+                ),
+              ),
+              if (auth.loggingIn)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Log in in your browser, then come back here.'),
+                ),
+              if (auth.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    auth.error!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _library(BuildContext context) {
+    final theme = Theme.of(context);
+    final all =
+        (_view == _SpotifyView.playlists ? _playlists : _albums) ?? const [];
+    final q = _filter.toLowerCase();
+    final items = q.isEmpty
+        ? all
+        : all
+              .where(
+                (i) =>
+                    i.name.toLowerCase().contains(q) ||
+                    i.subtitle.toLowerCase().contains(q),
+              )
+              .toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<_SpotifyView>(
+                  segments: const [
+                    ButtonSegment(
+                      value: _SpotifyView.playlists,
+                      label: Text('Playlists'),
+                    ),
+                    ButtonSegment(
+                      value: _SpotifyView.albums,
+                      label: Text('Albums'),
+                    ),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (s) => setState(() => _view = s.first),
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Spotify account',
+                icon: const Icon(Icons.account_circle_outlined),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    enabled: false,
+                    child: Text(_name ?? 'Spotify'),
+                  ),
+                  const PopupMenuItem(value: 'reload', child: Text('Reload')),
+                  const PopupMenuItem(
+                    value: 'logout',
+                    child: Text('Disconnect Spotify'),
+                  ),
+                ],
+                onSelected: (v) => v == 'logout' ? _logout() : _load(),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Filter',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (v) => setState(() => _filter = v),
+          ),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              _error!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        Expanded(
+          child: _loading && all.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    children: [
+                      if (items.isEmpty && !_loading)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: Text('Nothing here')),
+                        ),
+                      for (final item in items)
+                        ListTile(
+                          leading: _Cover(
+                            url: item.imageUrl,
+                            icon: item.ref.type == 'album'
+                                ? Icons.album
+                                : Icons.queue_music,
+                          ),
+                          title: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            item.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Shuffle',
+                            icon: const Icon(Icons.shuffle),
+                            onPressed: () => _play(
+                              context,
+                              widget.controller,
+                              item.name,
+                              () => widget.controller.playSpotify(
+                                widget.group,
+                                item.ref,
+                                shuffle: true,
+                              ),
+                            ),
+                          ),
+                          onTap: () => _play(
+                            context,
+                            widget.controller,
+                            item.name,
+                            () => widget.controller.playSpotify(
+                              widget.group,
+                              item.ref,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}

@@ -2,13 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sonos/models.dart';
 import '../sonos/sonos_controller.dart';
+import '../spotify/spotify_auth.dart';
 import 'group_sheet.dart';
+import 'music_page.dart';
 import 'sound_sheet.dart';
 
 class GroupCard extends StatelessWidget {
-  const GroupCard({super.key, required this.controller, required this.group});
+  const GroupCard({
+    super.key,
+    required this.controller,
+    required this.group,
+    this.spotify,
+  });
   final SonosController controller;
   final SonosGroup group;
+  final SpotifyAuth? spotify;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +69,19 @@ class GroupCard extends StatelessWidget {
                           ),
                         ),
                     ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Music',
+                  icon: const Icon(Icons.library_music_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => MusicPage(
+                        controller: controller,
+                        group: group,
+                        spotify: spotify,
+                      ),
+                    ),
                   ),
                 ),
                 IconButton(
