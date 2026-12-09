@@ -25,6 +25,7 @@ import 'package:sonso/ui/modern/modern_home.dart';
 import 'package:sonso/ui/music_page.dart';
 import 'package:sonso/ui/s2/s2_home.dart';
 import 'package:sonso/ui/settings_page.dart';
+import 'package:sonso/ui/orbit/orbit_home.dart';
 import 'package:sonso/ui/sonsify/sonsify_home.dart';
 import 'package:sonso/ui/speakers_info_page.dart';
 import 'package:sonso/ui/themes.dart';
@@ -302,7 +303,12 @@ Future<void> _shoot(
   Widget home, {
   Future<void> Function()? then,
   bool desktop = false,
+  // For screens that never stop animating.
+  bool animated = false,
 }) async {
+  Future<void> settle() => animated
+      ? tester.pump(const Duration(milliseconds: 600))
+      : tester.pumpAndSettle();
   tester.view.physicalSize = desktop
       ? const Size(1600, 1000)
       : const Size(1080, 2280);
@@ -323,9 +329,9 @@ Future<void> _shoot(
       home: home,
     ),
   );
-  await tester.pumpAndSettle();
+  await settle();
   if (then != null) await then();
-  await tester.pumpAndSettle();
+  await settle();
   await expectLater(
     find.byType(MaterialApp),
     matchesGoldenFile('$_out/$name.png'),
@@ -354,6 +360,24 @@ void main() {
       AppThemeId.standard,
       Brightness.light,
       HomePage(controller: c, settings: AppSettings()),
+    );
+  });
+
+  testWidgets('Orbit home', (t) async {
+    final c = demoController();
+    final auth = _DemoAuth();
+    await _shoot(
+      t,
+      'orbit-home',
+      AppThemeId.orbit,
+      Brightness.dark,
+      OrbitHome(
+        controller: c,
+        spotify: auth,
+        settings: AppSettings(),
+        spotifyApi: _DemoSpotifyApi(auth),
+      ),
+      animated: true,
     );
   });
 

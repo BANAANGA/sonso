@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Built-in looks for the app.
-enum AppThemeId { standard, sonosToday, sonosS2, sonosClassic, spotify }
+enum AppThemeId { standard, sonosToday, sonosS2, sonosClassic, spotify, orbit }
 
 class AppThemeInfo {
   const AppThemeInfo({
@@ -46,6 +46,12 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
     name: 'Sonsify',
     description: 'Near-black with green',
     swatch: [Color(0xFF121212), Color(0xFF1F1F1F), Color(0xFF1ED760)],
+    darkOnly: true,
+  ),
+  AppThemeId.orbit: AppThemeInfo(
+    name: 'Orbit',
+    description: 'Rooms as orbs: drag music onto them',
+    swatch: [Color(0xFF0B0B1E), Color(0xFF1A1A3A), Color(0xFF8C7BFF)],
     darkOnly: true,
   ),
 };
@@ -128,6 +134,17 @@ ThemeData buildTheme(AppThemeId id, Brightness brightness) {
       text: const Color(0xFFFFFFFF),
       mutedText: const Color(0xFFB3B3B3),
       radius: 8,
+      pills: true,
+    ),
+    AppThemeId.orbit => _custom(
+      brightness: Brightness.dark,
+      background: const Color(0xFF0B0B1E),
+      card: const Color(0xFF1A1A3A),
+      accent: const Color(0xFF8C7BFF),
+      onAccent: const Color(0xFF0B0B1E),
+      text: const Color(0xFFF1EFFF),
+      mutedText: const Color(0xFFA7A3CC),
+      radius: 24,
       pills: true,
     ),
   };

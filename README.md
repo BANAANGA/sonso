@@ -56,6 +56,16 @@ panes on a desktop, side drawers on a phone.
   <img src="docs/screenshots/sonsify-rooms.png" width="200" alt="Sonsify room picker">
 </p>
 
+**Orbit**: a canvas instead of lists. Each room is an orb with a spinning
+cover; drag around its ring to set the volume, tap it to play or pause. Drag a
+cover from the dock onto a room to play it there. Hold an orb and drop it on
+another to group them, or hold one of the little dots orbiting a group and drag
+it out to split it off.
+
+<p>
+  <img src="docs/screenshots/orbit-home.png" width="200" alt="Orbit home">
+</p>
+
 The screenshots show made-up demo rooms and tracks.
 
 ## Features
@@ -90,6 +100,7 @@ The screenshots show made-up demo rooms and tracks.
   - **Classic**: Rooms, Now Playing with the queue, and music sources; three
     panes on a wide screen, side drawers on a phone.
   - **Sonsify**: music first, with Home, Search and Your Library tabs.
+  - **Orbit**: rooms as orbs; drag music onto them, drop orbs on each other to group.
 
   Long-press a favorite, playlist or album in S2 or Sonsify to shuffle it.
 - **App version** is shown in Settings and at the bottom of the speaker info page.
