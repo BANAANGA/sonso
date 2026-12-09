@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.spotifyClientId, '0123456789abcdef0123456789abcdef');
     expect(auth.clientId, '0123456789abcdef0123456789abcdef');
-    expect(auth.usesOwnClientId, isTrue);
+    expect(auth.hasClientId, isTrue);
 
     // Settings survive a restart.
     final reloaded = AppSettings();

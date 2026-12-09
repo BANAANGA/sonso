@@ -124,6 +124,12 @@ void main() {
 
     await tester.tap(find.widgetWithText(Tab, 'Spotify'));
     await tester.pumpAndSettle();
+    // Without a Client ID there is nothing to log in with yet.
+    expect(find.text('Connect Spotify'), findsNothing);
+    expect(find.textContaining('own free Client ID'), findsOneWidget);
+    auth.restoreClientId('0123456789abcdef0123456789abcdef');
+    auth.notifyListeners();
+    await tester.pumpAndSettle();
     expect(find.text('Connect Spotify'), findsOneWidget);
   });
 

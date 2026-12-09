@@ -102,12 +102,10 @@ Your speakers play Spotify with the account that is linked in the Sonos app
 **Shared and pasted links** play without any Spotify login: Sonso hands the
 link to your speakers, and they play it with their own linked account.
 
-**Logging in** is only needed to search Spotify and browse your playlists and albums. Sonso's
-built-in Spotify registration is in Spotify's development mode, which allows
-only a handful of invited accounts (about 5) and requires the owner to have
-Premium. Spotify only lifts that limit for large organizations, so the
-built-in login is unlikely to work for you. Use your own Client ID instead
-(free, takes a few minutes):
+**Logging in** is only needed to search Spotify and browse your playlists and albums.
+Sonso doesn't ship with a Spotify app of its own: Spotify's development mode
+only lets an app's owner and a few invited accounts log in. You use your own
+Client ID instead (free, takes a few minutes):
 
 1. Go to the [Spotify developer dashboard](https://developer.spotify.com/dashboard)
    and create an app (choose **Web API**).

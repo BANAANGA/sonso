@@ -10,11 +10,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Built-in Spotify app registered at developer.spotify.com. With PKCE the
-/// client ID is not a secret. Spotify only lets accounts that the app's owner
-/// allowlists log in, so others can enter their own Client ID in Settings.
-const defaultSpotifyClientId = 'ae354e7ec49c4dc8ba5492a64afea264';
-
 const _scopes = [
   'playlist-read-private',
   'playlist-read-collaborative',
@@ -32,27 +27,26 @@ const _refreshKey = 'spotify_refresh_token';
 
 /// Logs in to Spotify (OAuth 2 with PKCE) and keeps the access token fresh.
 class SpotifyAuth extends ChangeNotifier {
-  String _clientId = defaultSpotifyClientId;
-  String get clientId => _clientId;
+  /// The user's own Spotify Client ID (Settings). Sonso ships without one:
+  /// Spotify only lets an app's owner and invited accounts log in.
+  String? _clientId;
+  String? get clientId => _clientId;
+  bool get hasClientId => _clientId != null;
+
+  static String? _clean(String? id) =>
+      (id == null || id.trim().isEmpty) ? null : id.trim();
 
   /// Sets the Client ID saved in settings, at startup (keeps the login).
-  void restoreClientId(String? id) {
-    _clientId = (id == null || id.trim().isEmpty)
-        ? defaultSpotifyClientId
-        : id.trim();
-  }
-
-  bool get usesOwnClientId => _clientId != defaultSpotifyClientId;
+  void restoreClientId(String? id) => _clientId = _clean(id);
 
   /// Switches to another Spotify app; logs out if it changed, because tokens
   /// belong to one app.
   Future<void> setClientId(String? id) async {
-    final next = (id == null || id.trim().isEmpty)
-        ? defaultSpotifyClientId
-        : id.trim();
+    final next = _clean(id);
     if (next == _clientId) return;
     _clientId = next;
     await logout();
+    notifyListeners();
   }
 
   String? _accessToken;
@@ -83,6 +77,11 @@ class SpotifyAuth extends ChangeNotifier {
 
   /// Opens Spotify's login page in the browser and waits for the result.
   Future<bool> login() async {
+    if (_clientId == null) {
+      error = 'Add your own Spotify Client ID in Settings first.';
+      notifyListeners();
+      return false;
+    }
     loggingIn = true;
     error = null;
     notifyListeners();

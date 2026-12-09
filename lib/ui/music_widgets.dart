@@ -269,18 +269,28 @@ class SpotifyConnectPrompt extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: auth.loggingIn ? null : _login,
-                  icon: auth.loggingIn
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.login),
-                  label: Text(
-                    auth.loggingIn ? 'Waiting for Spotify…' : 'Connect Spotify',
+                if (!auth.hasClientId)
+                  Text(
+                    'Spotify login needs your own free Client ID. Add it in '
+                    'Settings → Spotify.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: auth.loggingIn ? null : _login,
+                    icon: auth.loggingIn
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.login),
+                    label: Text(
+                      auth.loggingIn
+                          ? 'Waiting for Spotify…'
+                          : 'Connect Spotify',
+                    ),
                   ),
-                ),
                 if (auth.loggingIn)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),

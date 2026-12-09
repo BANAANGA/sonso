@@ -214,7 +214,7 @@ class _SpotifySettingsState extends State<_SpotifySettings> {
       SnackBar(
         content: Text(
           v == null || v.isEmpty
-              ? 'Using the built-in Spotify app'
+              ? 'Spotify app removed'
               : 'Saved. Connect Spotify again from the Music screen.',
         ),
       ),
@@ -247,9 +247,9 @@ class _SpotifySettingsState extends State<_SpotifySettings> {
             ),
             title: Text(auth.loggedIn ? 'Connected' : 'Not connected'),
             subtitle: Text(
-              auth.usesOwnClientId
+              auth.hasClientId
                   ? 'Using your own Spotify app'
-                  : 'Using the built-in Spotify app',
+                  : 'Add your own Client ID below to connect',
             ),
             trailing: auth.loggedIn
                 ? TextButton(
@@ -267,16 +267,13 @@ class _SpotifySettingsState extends State<_SpotifySettings> {
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             title: const Text('Use your own Spotify Client ID'),
-            subtitle: Text(
-              'Needed if the built-in app doesn’t let you log in',
-              style: muted,
-            ),
+            subtitle: Text('Needed to connect Spotify', style: muted),
             childrenPadding: const EdgeInsets.only(bottom: 12),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Spotify only lets accounts approved by an app’s owner log in. '
-                'Create your own free app (you need Spotify Premium):',
+                'Spotify only lets an app’s owner and invited accounts log in, so '
+                'Sonso needs your own free app (you need Spotify Premium):',
                 style: muted,
               ),
               const SizedBox(height: 8),
@@ -317,7 +314,7 @@ class _SpotifySettingsState extends State<_SpotifySettings> {
                 controller: _clientId,
                 decoration: const InputDecoration(
                   labelText: 'Client ID',
-                  hintText: 'Leave empty to use the built-in app',
+                  hintText: '32 characters',
                   border: OutlineInputBorder(),
                 ),
                 autocorrect: false,
@@ -331,10 +328,10 @@ class _SpotifySettingsState extends State<_SpotifySettings> {
                     child: const Text('Save'),
                   ),
                   const SizedBox(width: 8),
-                  if (auth.usesOwnClientId)
+                  if (auth.hasClientId)
                     TextButton(
                       onPressed: () => _save(null),
-                      child: const Text('Use built-in app'),
+                      child: const Text('Remove'),
                     ),
                 ],
               ),
