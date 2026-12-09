@@ -172,7 +172,16 @@ class SonosApi {
       'GetPositionInfo',
       {'InstanceID': 0},
     );
-    return parseTrack(out['TrackURI'] ?? '', out['TrackMetaData'] ?? '', ip);
+    final t = parseTrack(out['TrackURI'] ?? '', out['TrackMetaData'] ?? '', ip);
+    final n = int.tryParse(out['Track'] ?? '');
+    if (t == null || n == null || n < 1 || t.kind != TrackKind.music) return t;
+    return TrackInfo(
+      title: t.title,
+      artist: t.artist,
+      album: t.album,
+      artUrl: t.artUrl,
+      queueNumber: n,
+    );
   }
 
   /// TV and line-in report no track details, only their address.

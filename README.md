@@ -9,20 +9,46 @@ Runs on **Linux desktop** and **Android** (iOS planned).
 
 ## Screenshots
 
+Every theme comes with its own interface. **Sonso**, the default: one card per room.
+
 <p>
   <img src="docs/screenshots/home.png" width="200" alt="Groups and now playing">
   <img src="docs/screenshots/sound-settings.png" width="200" alt="Sound and soundbar settings">
   <img src="docs/screenshots/music.png" width="200" alt="Sonos Favorites">
   <img src="docs/screenshots/spotify-search.png" width="200" alt="Spotify search">
-  <img src="docs/screenshots/speaker-info.png" width="200" alt="Speaker info">
 </p>
 <p>
+  <img src="docs/screenshots/speaker-info.png" width="200" alt="Speaker info">
   <img src="docs/screenshots/settings.png" width="200" alt="Settings">
-  <img src="docs/screenshots/theme-modern.png" width="200" alt="Modern theme">
-  <img src="docs/screenshots/theme-classic.png" width="200" alt="Classic theme">
 </p>
 
-**Sonsify**, a music-first interface:
+**Modern**: one scrolling home with your rooms on top and a floating player.
+
+<p>
+  <img src="docs/screenshots/modern-home.png" width="200" alt="Modern home">
+  <img src="docs/screenshots/modern-player.png" width="200" alt="Modern player">
+</p>
+
+**S2**: Home, Browse, Rooms, Search and Settings tabs on black.
+
+<p>
+  <img src="docs/screenshots/s2-home.png" width="200" alt="S2 home">
+  <img src="docs/screenshots/s2-rooms.png" width="200" alt="S2 rooms">
+  <img src="docs/screenshots/s2-player.png" width="200" alt="S2 player">
+</p>
+
+**Classic**: Rooms, Now Playing with the queue, and music sources; three
+panes on a desktop, side drawers on a phone.
+
+<p>
+  <img src="docs/screenshots/classic-desktop.png" width="620" alt="Classic on a desktop">
+</p>
+<p>
+  <img src="docs/screenshots/classic-phone.png" width="200" alt="Classic now playing">
+  <img src="docs/screenshots/classic-rooms.png" width="200" alt="Classic rooms">
+</p>
+
+**Sonsify**: music first, with Home, Search and Your Library.
 
 <p>
   <img src="docs/screenshots/sonsify-home.png" width="200" alt="Sonsify home">
@@ -53,14 +79,18 @@ The screenshots show made-up demo rooms and tracks.
 - **Spotify links without logging in**: share a playlist, album or song from
   the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and
   pick the group to play it on.
-- **Themes**: Sonso, Modern, S2 and Classic, each in light or dark where it
-  makes sense (Settings, the gear icon).
-- **Sonsify**: picking this theme switches to a music-first interface. Home
-  shows your Sonos Favorites, playlists, albums and what plays in other rooms;
-  Search and Your Library tabs find music; a mini player and a full-screen
-  player control the room you picked. Tap the speaker icon to switch rooms,
-  set the volume, group rooms or open sound settings. Long-press a favorite,
-  playlist or album to shuffle it.
+- **Queue**: see what's up next and jump to any track (Modern, S2 and Classic).
+- **Themes with their own interface** (Settings, the gear icon):
+  - **Sonso**: one card per room, with every control on the card.
+  - **Modern**: a single home page with a search bar, "Your system" room
+    cards and music rows, and a floating player with the room and volume.
+  - **S2**: Home, Browse, Rooms, Search and Settings tabs on black, with a
+    now-playing bar.
+  - **Classic**: Rooms, Now Playing with the queue, and music sources; three
+    panes on a wide screen, side drawers on a phone.
+  - **Sonsify**: music first, with Home, Search and Your Library tabs.
+
+  Long-press a favorite, playlist or album in S2 or Sonsify to shuffle it.
 - **App version** is shown in Settings and at the bottom of the speaker info page.
 
 ### About Spotify

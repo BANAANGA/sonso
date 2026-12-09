@@ -19,8 +19,11 @@ import 'package:sonso/sonos/sonos_controller.dart';
 import 'package:sonso/sonos/speaker_info.dart';
 import 'package:sonso/spotify/spotify_api.dart';
 import 'package:sonso/spotify/spotify_auth.dart';
+import 'package:sonso/ui/classic/classic_home.dart';
 import 'package:sonso/ui/home_page.dart';
+import 'package:sonso/ui/modern/modern_home.dart';
 import 'package:sonso/ui/music_page.dart';
+import 'package:sonso/ui/s2/s2_home.dart';
 import 'package:sonso/ui/settings_page.dart';
 import 'package:sonso/ui/sonsify/sonsify_home.dart';
 import 'package:sonso/ui/speakers_info_page.dart';
@@ -52,6 +55,21 @@ String cover(int n) => 'https://covers.invalid/cover$n.png';
 class _DemoController extends SonosController {
   @override
   Future<void> loadFavorites() async {}
+
+  @override
+  Future<List<TrackInfo>> loadQueue(SonosGroup g) async => [
+    for (final (i, (title, artist)) in const [
+      ('Golden Hour Drive', 'The Example Band'),
+      ('Coastline', 'The Example Band'),
+      ('Paper Planes', 'Lorem & Ipsum'),
+      ('Night Bus', 'Sample Street'),
+      ('Slow Morning', 'Placeholder Trio'),
+      ('Open Window', 'Demo Collective'),
+      ('After Hours', 'Sample Street'),
+      ('Last Light', 'The Example Band'),
+    ].indexed)
+      TrackInfo(title: title, artist: artist, album: '', artUrl: cover(i + 1)),
+  ];
 }
 
 SonosController demoController() {
@@ -108,6 +126,7 @@ SonosController demoController() {
       artist: 'The Example Band',
       album: 'Demo Album',
       artUrl: cover(1),
+      queueNumber: 1,
     )
     ..groupVolume = 32
     ..volumes.addAll({'D1': 35, 'D2': 28});
@@ -281,11 +300,17 @@ Future<void> _shoot(
   Brightness brightness,
   Widget home, {
   Future<void> Function()? then,
+  bool desktop = false,
 }) async {
-  tester.view.physicalSize = const Size(1080, 2280);
-  tester.view.devicePixelRatio = 2.7;
-  tester.view.padding = const FakeViewPadding(top: 70, bottom: 60);
-  tester.view.viewPadding = const FakeViewPadding(top: 70, bottom: 60);
+  tester.view.physicalSize = desktop
+      ? const Size(1600, 1000)
+      : const Size(1080, 2280);
+  tester.view.devicePixelRatio = desktop ? 1.0 : 2.7;
+  final pad = desktop
+      ? FakeViewPadding.zero
+      : const FakeViewPadding(top: 70, bottom: 60);
+  tester.view.padding = pad;
+  tester.view.viewPadding = pad;
   addTearDown(tester.view.reset);
 
   await _preloadCovers(tester);
@@ -326,17 +351,6 @@ void main() {
       t,
       'home',
       AppThemeId.standard,
-      Brightness.light,
-      HomePage(controller: c, settings: AppSettings()),
-    );
-  });
-
-  testWidgets('home in Sonos-today style', (t) async {
-    final c = demoController();
-    await _shoot(
-      t,
-      'theme-modern',
-      AppThemeId.sonosToday,
       Brightness.light,
       HomePage(controller: c, settings: AppSettings()),
     );
@@ -404,14 +418,162 @@ void main() {
     );
   });
 
-  testWidgets('home in Classic style', (t) async {
+  Widget iface(Widget Function(SonosController c, SpotifyAuth a) build) {
     final c = demoController();
+    final a = _DemoAuth();
+    return build(c, a);
+  }
+
+  testWidgets('Modern home', (t) async {
     await _shoot(
       t,
-      'theme-classic',
+      'modern-home',
+      AppThemeId.sonosToday,
+      Brightness.light,
+      iface(
+        (c, a) => ModernHome(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('Modern player', (t) async {
+    await _shoot(
+      t,
+      'modern-player',
+      AppThemeId.sonosToday,
+      Brightness.light,
+      iface(
+        (c, a) => ModernHome(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+      then: () async {
+        await t.tap(find.text('Golden Hour Drive').last);
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('S2 home', (t) async {
+    await _shoot(
+      t,
+      's2-home',
+      AppThemeId.sonosS2,
+      Brightness.dark,
+      iface(
+        (c, a) => S2Home(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('S2 rooms', (t) async {
+    await _shoot(
+      t,
+      's2-rooms',
+      AppThemeId.sonosS2,
+      Brightness.dark,
+      iface(
+        (c, a) => S2Home(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+      then: () async {
+        await t.tap(find.text('Rooms').last);
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('S2 player', (t) async {
+    await _shoot(
+      t,
+      's2-player',
+      AppThemeId.sonosS2,
+      Brightness.dark,
+      iface(
+        (c, a) => S2Home(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+      then: () async {
+        await t.tap(find.text('Golden Hour Drive').last);
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('Classic phone', (t) async {
+    await _shoot(
+      t,
+      'classic-phone',
       AppThemeId.sonosClassic,
       Brightness.dark,
-      HomePage(controller: c, settings: AppSettings()),
+      iface(
+        (c, a) => ClassicHome(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('Classic phone rooms', (t) async {
+    await _shoot(
+      t,
+      'classic-rooms',
+      AppThemeId.sonosClassic,
+      Brightness.dark,
+      iface(
+        (c, a) => ClassicHome(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+      then: () async {
+        await t.tap(find.byTooltip('Rooms'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('Classic desktop', (t) async {
+    await _shoot(
+      t,
+      'classic-desktop',
+      AppThemeId.sonosClassic,
+      Brightness.dark,
+      iface(
+        (c, a) => ClassicHome(
+          controller: c,
+          spotify: a,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(a),
+        ),
+      ),
+      desktop: true,
     );
   });
 

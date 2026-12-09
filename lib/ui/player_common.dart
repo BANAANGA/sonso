@@ -1,0 +1,211 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../sonos/models.dart';
+import '../sonos/sonos_controller.dart';
+import 'music_widgets.dart';
+
+/// The room an interface is controlling. Holds a speaker uuid;
+/// [resolve] finds its current group, even after regrouping.
+class ActiveRoom extends ValueNotifier<String?> {
+  ActiveRoom() : super(null);
+
+  SonosGroup? resolve(SonosController c) {
+    final groups = c.groups;
+    if (groups.isEmpty) return null;
+    final id = value;
+    if (id != null) {
+      for (final g in groups) {
+        if (g.coordinatorUuid == id) return g;
+      }
+      for (final g in groups) {
+        if (g.members.any((m) => m.uuid == id)) return g;
+      }
+    }
+    // Prefer a room playing music, then any playing room (TV), then the first.
+    bool music(SonosGroup g) =>
+        isPlaying(c.stateOf(g)) &&
+        (c.stateOf(g).track?.kind ?? TrackKind.music) == TrackKind.music;
+    return groups.firstWhere(
+      music,
+      orElse: () => groups.firstWhere(
+        (g) => isPlaying(c.stateOf(g)),
+        orElse: () => groups.first,
+      ),
+    );
+  }
+}
+
+bool isPlaying(GroupState s) =>
+    s.playState == PlayState.playing || s.playState == PlayState.transitioning;
+
+IconData trackIcon(TrackInfo? t, {bool playing = false}) => switch (t?.kind) {
+  TrackKind.tv => Icons.tv,
+  TrackKind.lineIn => Icons.input,
+  _ => playing ? Icons.graphic_eq : Icons.music_note,
+};
+
+String trackTitle(TrackInfo? t) =>
+    t?.title.isNotEmpty == true ? t!.title : 'Nothing playing';
+
+/// Volume of a group: the speaker's own volume for a single room, otherwise
+/// the group volume (which keeps the balance between speakers).
+class GroupVolumeSlider extends StatelessWidget {
+  const GroupVolumeSlider({
+    super.key,
+    required this.controller,
+    required this.group,
+  });
+  final SonosController controller;
+  final SonosGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.stateOf(group);
+    final single = group.members.length == 1;
+    final solo = group.coordinator;
+    final value = single
+        ? (s.volumes[solo.uuid] ?? s.groupVolume)
+        : s.groupVolume;
+    return Row(
+      children: [
+        const Icon(Icons.volume_down, size: 20),
+        Expanded(
+          child: Slider(
+            value: value.clamp(0, 100).toDouble(),
+            max: 100,
+            label: '$value',
+            onChangeStart: single
+                ? null
+                : (_) => controller.beginGroupVolumeChange(group),
+            onChanged: (v) => single
+                ? controller.setSpeakerVolume(group, solo, v.round())
+                : controller.setGroupVolume(group, v.round()),
+          ),
+        ),
+        const Icon(Icons.volume_up, size: 20),
+      ],
+    );
+  }
+}
+
+/// The play queue of [group]; tap a track to jump to it. Reloads when the
+/// room or the playing track changes.
+class QueueList extends StatefulWidget {
+  const QueueList({
+    super.key,
+    required this.controller,
+    required this.group,
+    this.shrinkWrap = false,
+    this.padding,
+  });
+  final SonosController controller;
+  final SonosGroup group;
+  final bool shrinkWrap;
+  final EdgeInsets? padding;
+
+  @override
+  State<QueueList> createState() => _QueueListState();
+}
+
+class _QueueListState extends State<QueueList> {
+  List<TrackInfo>? _queue;
+  String? _loadedFor;
+
+  String _key() {
+    final t = widget.controller.stateOf(widget.group).track;
+    return '${widget.group.coordinatorUuid}|${t?.title}|${t?.queueNumber}';
+  }
+
+  Future<void> _load() async {
+    final key = _key();
+    _loadedFor = key;
+    final q = await widget.controller.loadQueue(widget.group);
+    if (mounted && _loadedFor == key) setState(() => _queue = q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final key = _key();
+        if (key != _loadedFor) {
+          final sameRoom =
+              _loadedFor?.startsWith(widget.group.coordinatorUuid) ?? false;
+          final q = _queue;
+          final t = widget.controller.stateOf(widget.group).track;
+          // Only reload when the queue may have changed: other room, or a
+          // track that isn't where the queue says it is.
+          final n = t?.queueNumber;
+          final consistent =
+              sameRoom &&
+              q != null &&
+              n != null &&
+              n <= q.length &&
+              q[n - 1].title == t!.title;
+          if (consistent) {
+            _loadedFor = key;
+          } else {
+            WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+          }
+        }
+        final q = _queue;
+        final theme = Theme.of(context);
+        if (q == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (q.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('The queue is empty')),
+          );
+        }
+        final current =
+            (widget.controller.stateOf(widget.group).track?.queueNumber ?? 0) -
+            1;
+        return ListView.builder(
+          shrinkWrap: widget.shrinkWrap,
+          physics: widget.shrinkWrap
+              ? const NeverScrollableScrollPhysics()
+              : null,
+          padding: widget.padding,
+          itemCount: q.length,
+          itemBuilder: (context, i) {
+            final t = q[i];
+            final now = i == current;
+            final color = now ? theme.colorScheme.primary : null;
+            return ListTile(
+              dense: true,
+              leading: CoverArt(
+                url: t.artUrl,
+                icon: Icons.music_note,
+                size: 40,
+              ),
+              title: Text(
+                t.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: now ? FontWeight.bold : null,
+                ),
+              ),
+              subtitle: Text(
+                t.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: now
+                  ? Icon(Icons.graphic_eq, color: color)
+                  : Text('${i + 1}', style: theme.textTheme.bodySmall),
+              onTap: () => widget.controller.playQueueItem(widget.group, i),
+            );
+          },
+        );
+      },
+    );
+  }
+}

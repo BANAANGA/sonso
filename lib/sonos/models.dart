@@ -62,12 +62,16 @@ class TrackInfo {
     required this.album,
     this.artUrl,
     this.kind = TrackKind.music,
+    this.queueNumber,
   });
   final String title;
   final String artist;
   final String album;
   final String? artUrl;
   final TrackKind kind;
+
+  /// Position in the queue (1-based) while the queue plays.
+  final int? queueNumber;
 
   /// TV and line-in have no tracks to skip.
   bool get canSkip => kind == TrackKind.music;

@@ -477,6 +477,21 @@ class SonosController extends ChangeNotifier {
     ),
   );
 
+  /// The queue of [g]; empty on failure.
+  Future<List<TrackInfo>> loadQueue(SonosGroup g) async {
+    try {
+      return await SonosMusic.getQueue(g.coordinator.ip);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Jumps to track [index] (0-based) of the queue of [g].
+  Future<bool> playQueueItem(SonosGroup g, int index) => _playMusic(
+    g,
+    () => SonosMusic.playQueueTrack(g.coordinator.ip, g.coordinatorUuid, index),
+  );
+
   /// Plays a Spotify playlist or album on [g] through the Spotify account
   /// linked in the Sonos app.
   Future<bool> playSpotify(

@@ -1,5 +1,6 @@
 import 'package:xml/xml.dart';
 
+import 'models.dart';
 import 'soap.dart';
 
 /// A Sonos Favorite (saved in the Sonos app): a playlist, album, radio
@@ -48,6 +49,59 @@ class SonosMusic {
   // The one that works is remembered.
   static const _spotifyServiceTypes = [2311, 3079];
   static int? _spotifyServiceType;
+
+  // ---------------- Queue ----------------
+
+  /// The group's play queue (up to [count] tracks), in order.
+  static Future<List<TrackInfo>> getQueue(String ip, {int count = 300}) async {
+    final out = await soapCall(ip, SonosService.contentDirectory, 'Browse', {
+      'ObjectID': 'Q:0',
+      'BrowseFlag': 'BrowseDirectChildren',
+      'Filter':
+          'dc:title,res,dc:creator,upnp:artist,upnp:album,upnp:albumArtURI',
+      'StartingIndex': 0,
+      'RequestedCount': count,
+      'SortCriteria': '',
+    });
+    return parseQueue(out['Result'] ?? '', ip);
+  }
+
+  static List<TrackInfo> parseQueue(String didl, String ip) {
+    if (didl.trim().isEmpty) return [];
+    final doc = XmlDocument.parse(didl);
+    String? field(XmlElement item, String local) => item.childElements
+        .where((e) => e.localName == local)
+        .map((e) => e.innerText.trim())
+        .where((t) => t.isNotEmpty)
+        .firstOrNull;
+    return [
+      for (final item in doc.findAllElements('item'))
+        TrackInfo(
+          title: field(item, 'title') ?? 'Untitled',
+          artist: field(item, 'creator') ?? field(item, 'artist') ?? '',
+          album: field(item, 'album') ?? '',
+          artUrl: switch (field(item, 'albumArtURI')) {
+            final a? when a.startsWith('/') => 'http://$ip:1400$a',
+            final a => a,
+          },
+        ),
+    ];
+  }
+
+  /// Plays track [index] (0-based) of the queue.
+  static Future<void> playQueueTrack(String ip, String uuid, int index) async {
+    await soapCall(ip, SonosService.avTransport, 'SetAVTransportURI', {
+      'InstanceID': 0,
+      'CurrentURI': 'x-rincon-queue:$uuid#0',
+      'CurrentURIMetaData': '',
+    });
+    await soapCall(ip, SonosService.avTransport, 'Seek', {
+      'InstanceID': 0,
+      'Unit': 'TRACK_NR',
+      'Target': index + 1,
+    });
+    await _play(ip);
+  }
 
   // ---------------- Favorites ----------------
 

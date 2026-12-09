@@ -7,7 +7,10 @@ import 'share/share_receiver.dart';
 import 'sonos/sonos_controller.dart';
 import 'spotify/spotify_auth.dart';
 import 'spotify/spotify_links.dart';
+import 'ui/classic/classic_home.dart';
 import 'ui/home_page.dart';
+import 'ui/modern/modern_home.dart';
+import 'ui/s2/s2_home.dart';
 import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
 import 'ui/themes.dart';
@@ -91,18 +94,34 @@ class _SonsoAppState extends State<SonsoApp> {
           themeMode: themeInfo[id]!.darkOnly
               ? ThemeMode.dark
               : settings.themeMode,
-          // Sonsify swaps the speaker overview for a music-first interface.
-          home: id == AppThemeId.spotify
-              ? SonsifyHome(
-                  controller: controller,
-                  spotify: spotify,
-                  settings: settings,
-                )
-              : HomePage(
-                  controller: controller,
-                  spotify: spotify,
-                  settings: settings,
-                ),
+          // Every theme but the default brings its own interface.
+          home: switch (id) {
+            AppThemeId.spotify => SonsifyHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.sonosToday => ModernHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.sonosS2 => S2Home(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.sonosClassic => ClassicHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.standard => HomePage(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+          },
         );
       },
     );

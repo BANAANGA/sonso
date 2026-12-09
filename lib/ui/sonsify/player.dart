@@ -5,91 +5,10 @@ import '../../sonos/sonos_controller.dart';
 import '../group_sheet.dart';
 import '../music_widgets.dart';
 import '../sound_sheet.dart';
+import '../player_common.dart';
 import '../speakers_info_page.dart';
 
-/// The room the music-first interface is controlling. Holds a speaker uuid;
-/// [resolve] finds its current group, even after regrouping.
-class ActiveRoom extends ValueNotifier<String?> {
-  ActiveRoom() : super(null);
-
-  SonosGroup? resolve(SonosController c) {
-    final groups = c.groups;
-    if (groups.isEmpty) return null;
-    final id = value;
-    if (id != null) {
-      for (final g in groups) {
-        if (g.coordinatorUuid == id) return g;
-      }
-      for (final g in groups) {
-        if (g.members.any((m) => m.uuid == id)) return g;
-      }
-    }
-    // Prefer a room playing music, then any playing room (TV), then the first.
-    bool music(SonosGroup g) =>
-        isPlaying(c.stateOf(g)) &&
-        (c.stateOf(g).track?.kind ?? TrackKind.music) == TrackKind.music;
-    return groups.firstWhere(
-      music,
-      orElse: () => groups.firstWhere(
-        (g) => isPlaying(c.stateOf(g)),
-        orElse: () => groups.first,
-      ),
-    );
-  }
-}
-
-bool isPlaying(GroupState s) =>
-    s.playState == PlayState.playing || s.playState == PlayState.transitioning;
-
-IconData trackIcon(TrackInfo? t, {bool playing = false}) => switch (t?.kind) {
-  TrackKind.tv => Icons.tv,
-  TrackKind.lineIn => Icons.input,
-  _ => playing ? Icons.graphic_eq : Icons.music_note,
-};
-
-String trackTitle(TrackInfo? t) =>
-    t?.title.isNotEmpty == true ? t!.title : 'Nothing playing';
-
-/// Volume of a group: the speaker's own volume for a single room, otherwise
-/// the group volume (which keeps the balance between speakers).
-class GroupVolumeSlider extends StatelessWidget {
-  const GroupVolumeSlider({
-    super.key,
-    required this.controller,
-    required this.group,
-  });
-  final SonosController controller;
-  final SonosGroup group;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = controller.stateOf(group);
-    final single = group.members.length == 1;
-    final solo = group.coordinator;
-    final value = single
-        ? (s.volumes[solo.uuid] ?? s.groupVolume)
-        : s.groupVolume;
-    return Row(
-      children: [
-        const Icon(Icons.volume_down, size: 20),
-        Expanded(
-          child: Slider(
-            value: value.clamp(0, 100).toDouble(),
-            max: 100,
-            label: '$value',
-            onChangeStart: single
-                ? null
-                : (_) => controller.beginGroupVolumeChange(group),
-            onChanged: (v) => single
-                ? controller.setSpeakerVolume(group, solo, v.round())
-                : controller.setGroupVolume(group, v.round()),
-          ),
-        ),
-        const Icon(Icons.volume_up, size: 20),
-      ],
-    );
-  }
-}
+export '../player_common.dart';
 
 /// Compact player above the navigation bar: what plays, where, play/pause.
 class MiniPlayer extends StatelessWidget {
