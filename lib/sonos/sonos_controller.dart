@@ -452,8 +452,22 @@ class SonosController extends ChangeNotifier {
 
   List<SonosFavorite> favorites = [];
 
+  /// Whether Sonos Favorites are shown. Off by default; see Settings.
+  bool _showFavorites = false;
+  bool get showFavorites => _showFavorites;
+  set showFavorites(bool v) {
+    if (v == _showFavorites) return;
+    _showFavorites = v;
+    if (v) {
+      loadFavorites();
+    } else {
+      favorites = [];
+      notifyListeners();
+    }
+  }
+
   Future<void> loadFavorites() async {
-    if (groups.isEmpty) return;
+    if (!_showFavorites || groups.isEmpty) return;
     try {
       favorites = await SonosMusic.getFavorites(groups.first.coordinator.ip);
     } catch (e) {

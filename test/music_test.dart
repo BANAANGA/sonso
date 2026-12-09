@@ -8,6 +8,7 @@ import 'package:sonso/spotify/spotify_auth.dart';
 import 'package:sonso/ui/music_page.dart';
 
 void main() {
+  recentTests();
   test('parses Sonos Favorites and skips unplayable shortcuts', () {
     const didl =
         '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
@@ -88,6 +89,7 @@ void main() {
     addTearDown(c.dispose);
     final auth = SpotifyAuth();
     addTearDown(auth.dispose);
+    c.showFavorites = true;
     c.favorites = const [
       SonosFavorite(
         title: 'Chill Mix',
@@ -199,7 +201,6 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.widgetWithText(Tab, 'Spotify'));
     await tester.pumpAndSettle();
     expect(find.text('Search Spotify for anything to play'), findsOneWidget);
 
@@ -251,4 +252,36 @@ class _FakeApi extends SpotifyApi {
       subtitle: 'someone · 20 songs',
     ),
   ];
+}
+
+void recentTests() {
+  test('recently played playlists come first, once each', () {
+    final ids = playlistIdsFromHistory({
+      'items': [
+        {
+          'context': {'type': 'album', 'uri': 'spotify:album:x'},
+        },
+        {
+          'context': {'type': 'playlist', 'uri': 'spotify:playlist:b'},
+        },
+        {'context': null},
+        {
+          'context': {'type': 'playlist', 'uri': 'spotify:playlist:a'},
+        },
+        {
+          'context': {'type': 'playlist', 'uri': 'spotify:playlist:b'},
+        },
+      ],
+    });
+    expect(ids, ['b', 'a']);
+    SpotifyItem p(String id) => SpotifyItem(
+      ref: SpotifyRef(type: 'playlist', id: id, title: id),
+      name: id,
+      subtitle: '',
+    );
+    expect(
+      recentFirst([p('a'), p('b'), p('c')], ['b', 'zzz']).map((e) => e.name),
+      ['b', 'a', 'c'],
+    );
+  });
 }

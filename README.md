@@ -73,8 +73,9 @@ The screenshots show made-up demo rooms and tracks.
   (the numbers behind the Sonos network matrix). Includes hidden devices
   such as subs, surrounds and the second speaker of a stereo pair.
 
-- **Music**: play your **Sonos Favorites** (playlists, radio stations) or your
-  **Spotify playlists and albums** on any group, in order or shuffled.
+- **Music**: play your **Spotify playlists and albums** on any group, in order
+  or shuffled. The last played playlists come first. **Sonos Favorites** (playlists,
+  radio stations) are hidden until you turn them on in Settings.
 - **Spotify search**: find songs, albums and playlists and play them on any group.
 - **Spotify links without logging in**: share a playlist, album or song from
   the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and

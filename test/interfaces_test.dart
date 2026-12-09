@@ -64,6 +64,7 @@ _Controller _demo() {
       album: 'LP',
       queueNumber: 1,
     );
+  c.showFavorites = true;
   c.favorites = const [
     SonosFavorite(
       title: 'Weekend Mix',

@@ -56,6 +56,7 @@ SonosController _demo() {
   c.stateOf(gb)
     ..playState = PlayState.playing
     ..track = const TrackInfo(title: 'Song B', artist: 'Band', album: 'LP');
+  c.showFavorites = true;
   c.favorites = const [
     SonosFavorite(
       title: 'Weekend Mix',

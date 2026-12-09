@@ -27,6 +27,17 @@ class SettingsPage extends StatelessWidget {
             _ThemePicker(settings: settings),
             _ModePicker(settings: settings),
             const Divider(height: 32),
+            const _Header('Music'),
+            SwitchListTile(
+              secondary: const Icon(Icons.star_outline),
+              title: const Text('Show Sonos Favorites'),
+              subtitle: const Text(
+                'Lists the favorites saved in the Sonos app next to Spotify.',
+              ),
+              value: settings.showFavorites,
+              onChanged: settings.setShowFavorites,
+            ),
+            const Divider(height: 32),
             const _Header('Spotify'),
             if (spotify != null)
               _SpotifySettings(settings: settings, spotify: spotify!),

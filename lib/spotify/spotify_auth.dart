@@ -19,6 +19,7 @@ const _scopes = [
   'playlist-read-private',
   'playlist-read-collaborative',
   'user-library-read',
+  'user-read-recently-played',
 ];
 
 /// Phones get the login back through the sonso:// link; desktops through a

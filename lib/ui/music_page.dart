@@ -25,11 +25,26 @@ class MusicPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spotifyView = spotify == null
+        ? const Center(child: Text('Spotify is not available'))
+        : _SpotifyTab(
+            controller: controller,
+            group: group,
+            auth: spotify!,
+            api: spotifyApi,
+          );
+    final title = Text('Play on ${group.label}');
+    if (!controller.showFavorites) {
+      return Scaffold(
+        appBar: AppBar(title: title),
+        body: spotifyView,
+      );
+    }
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text('Play on ${group.label}'),
+          title: title,
           bottom: const TabBar(
             tabs: [
               Tab(icon: Icon(Icons.star_outline), text: 'Sonos Favorites'),
@@ -40,14 +55,7 @@ class MusicPage extends StatelessWidget {
         body: TabBarView(
           children: [
             FavoritesList(controller: controller, group: () => group),
-            spotify == null
-                ? const Center(child: Text('Spotify is not available'))
-                : _SpotifyTab(
-                    controller: controller,
-                    group: group,
-                    auth: spotify!,
-                    api: spotifyApi,
-                  ),
+            spotifyView,
           ],
         ),
       ),

@@ -95,6 +95,30 @@ List<SpotifyItem> parseSearch(Map<String, dynamic> r) {
   ];
 }
 
+/// Playlist ids in a /v1/me/player/recently-played response, newest first,
+/// each once.
+List<String> playlistIdsFromHistory(Map<String, dynamic> r) {
+  final ids = <String>[];
+  for (final item in (r['items'] as List? ?? []).whereType<Map>()) {
+    final ctx = item['context'];
+    if (ctx is! Map || ctx['type'] != 'playlist') continue;
+    final uri = ctx['uri'];
+    final id = uri is String ? uri.split(':').last : null;
+    if (id != null && id.isNotEmpty && !ids.contains(id)) ids.add(id);
+  }
+  return ids;
+}
+
+/// [all] with the playlists in [recentIds] first, in that order.
+List<SpotifyItem> recentFirst(List<SpotifyItem> all, List<String> recentIds) {
+  final byId = {for (final p in all) p.ref.id: p};
+  return [
+    for (final id in recentIds) ?byId[id],
+    for (final p in all)
+      if (!recentIds.contains(p.ref.id)) p,
+  ];
+}
+
 class SpotifyApi {
   SpotifyApi(this.auth);
   final SpotifyAuth auth;
@@ -133,6 +157,21 @@ class SpotifyApi {
     for (final p in await _all('/v1/me/playlists'))
       ?SpotifyItem.fromPlaylist(p),
   ];
+
+  /// Ids of playlists played recently, newest first. Empty when Spotify
+  /// refuses (a login from before this permission existed).
+  Future<List<String>> recentPlaylistIds() async {
+    try {
+      final r = await _get(
+        Uri.https('api.spotify.com', '/v1/me/player/recently-played', {
+          'limit': '50',
+        }),
+      );
+      return playlistIdsFromHistory(r);
+    } catch (_) {
+      return [];
+    }
+  }
 
   Future<List<SpotifyItem>> albums() async => [
     for (final s in await _all('/v1/me/albums'))

@@ -109,8 +109,9 @@ class SpotifyLibrary extends ChangeNotifier {
         api.playlists(),
         api.albums(),
         api.displayName(),
+        api.recentPlaylistIds(),
       ]);
-      playlists = r[0] as List<SpotifyItem>;
+      playlists = recentFirst(r[0] as List<SpotifyItem>, r[3] as List<String>);
       albums = r[1] as List<SpotifyItem>;
       name = r[2] as String?;
     } catch (e) {

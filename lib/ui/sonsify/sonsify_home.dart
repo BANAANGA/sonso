@@ -769,7 +769,8 @@ class _LibraryTabState extends State<_LibraryTab> {
                   for (final (shelf, label) in [
                     (_Shelf.playlists, 'Playlists'),
                     (_Shelf.albums, 'Albums'),
-                    (_Shelf.favorites, 'Sonos Favorites'),
+                    if (widget.controller.showFavorites)
+                      (_Shelf.favorites, 'Sonos Favorites'),
                   ])
                     ChoiceChip(
                       label: Text(label),

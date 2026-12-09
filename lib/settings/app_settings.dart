@@ -11,6 +11,10 @@ class AppSettings extends ChangeNotifier {
   /// The user's own Spotify Client ID; null means the built-in one.
   String? spotifyClientId;
 
+  /// Show Sonos Favorites next to Spotify. Off by default.
+  bool showFavorites = false;
+
+  static const _favoritesKey = 'show_sonos_favorites';
   static const _themeKey = 'theme';
   static const _modeKey = 'theme_mode';
   static const _clientIdKey = 'spotify_client_id';
@@ -23,7 +27,14 @@ class AppSettings extends ChangeNotifier {
     themeMode =
         ThemeMode.values.asNameMap()[p.getString(_modeKey)] ?? ThemeMode.system;
     spotifyClientId = p.getString(_clientIdKey);
+    showFavorites = p.getBool(_favoritesKey) ?? false;
     notifyListeners();
+  }
+
+  Future<void> setShowFavorites(bool value) async {
+    showFavorites = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(_favoritesKey, value);
   }
 
   Future<void> setTheme(AppThemeId value) async {

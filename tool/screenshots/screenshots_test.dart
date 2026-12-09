@@ -155,6 +155,7 @@ SonosController demoController() {
     ..volumes['D5'] = 12;
 
   c.eq['D1'] = SpeakerEq(bass: 2, treble: -1, loudness: true);
+  c.showFavorites = true;
   c.favorites = [
     SonosFavorite(
       title: 'Weekend Mix',

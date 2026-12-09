@@ -39,10 +39,13 @@ class _SonsoAppState extends State<SonsoApp> {
   void initState() {
     super.initState();
     controller.start();
+    settings.addListener(_syncSettings);
     _startSettingsAndSpotify();
     _shareSub = shares.shares.listen(_onShared);
     shares.start();
   }
+
+  void _syncSettings() => controller.showFavorites = settings.showFavorites;
 
   Future<void> _startSettingsAndSpotify() async {
     await settings.load();
@@ -74,6 +77,7 @@ class _SonsoAppState extends State<SonsoApp> {
     shares.dispose();
     controller.dispose();
     spotify.dispose();
+    settings.removeListener(_syncSettings);
     settings.dispose();
     super.dispose();
   }
