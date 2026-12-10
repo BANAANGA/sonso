@@ -164,11 +164,16 @@ Most current phones need `arm64-v8a`.
 1. Download `sonso-<version>-macos.dmg` from the
    [latest release](https://github.com/BANAANGA/sonso/releases/latest), open
    it and drag **Sonso** to **Applications**.
-2. The first time, macOS says it can't check the app, because Sonso isn't
-   signed with a paid Apple developer account. **Right-click Sonso → Open →
-   Open** (on macOS 15: System Settings → Privacy & Security → **Open
-   Anyway**). You only do this once.
-3. Allow Sonso to find devices on your local network when asked.
+2. Open Sonso from **Applications** (not from inside the disk image). The
+   first time, macOS refuses ("Apple could not verify Sonso is free of
+   malware"), because Sonso isn't signed with a paid Apple developer account.
+   Click **Done**, then open **System Settings → Privacy & Security**, scroll
+   to **Security**, click **Open Anyway** next to "Sonso was blocked" and enter
+   your password. You only do this once. (On macOS 15 and later, right-click →
+   Open no longer works.)
+3. If the **Open Anyway** button doesn't appear, run this once in Terminal:
+   `xattr -dr com.apple.quarantine /Applications/Sonso.app`
+4. Allow Sonso to find devices on your local network when asked.
 
 **Updates** need no terminal: Sonso checks for new releases when it starts and
 offers to install them and restart itself.
