@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -101,6 +102,40 @@ ZpInfo? parseZpInfo(String page) {
   return ZpInfo(software: sw, hardware: tag('HardwareVersion') ?? '?');
 }
 
+/// What Spotify's status page says right now.
+class SpotifyStatus {
+  const SpotifyStatus({
+    required this.indicator,
+    required this.description,
+    this.incidents = const [],
+  });
+
+  /// "none", "minor", "major" or "critical" (Statuspage's own words).
+  final String indicator;
+  final String description;
+
+  /// Titles of incidents that are still open.
+  final List<String> incidents;
+
+  bool get ok => indicator == 'none';
+}
+
+/// Reads a Statuspage "summary.json" response.
+SpotifyStatus? parseSpotifyStatus(Map<String, dynamic> json) {
+  final status = json['status'];
+  if (status is! Map) return null;
+  final open = [
+    for (final i in (json['incidents'] as List? ?? []).whereType<Map>())
+      if (i['status'] != 'resolved' && i['status'] != 'completed')
+        i['name'] as String? ?? 'Incident',
+  ];
+  return SpotifyStatus(
+    indicator: status['indicator'] as String? ?? 'none',
+    description: status['description'] as String? ?? '',
+    incidents: open,
+  );
+}
+
 /// Network readings for the Nerd interface. Replaceable in tests.
 class NetworkProbe {
   const NetworkProbe();
@@ -129,6 +164,33 @@ class NetworkProbe {
           .get(Uri.http('$ip:1400', '/status/zp'))
           .timeout(const Duration(seconds: 3));
       return res.statusCode == 200 ? parseZpInfo(res.body) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Round trip to Spotify's API. The request is anonymous: Spotify answers
+  /// with an error, which is fine, only the time matters. Null when unreachable.
+  Future<int?> spotifyLatencyMs() async {
+    final sw = Stopwatch()..start();
+    try {
+      await http
+          .get(Uri.https('api.spotify.com', '/v1/'))
+          .timeout(const Duration(seconds: 4));
+      return sw.elapsedMilliseconds;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Spotify's own status page (spotify.statuspage.io).
+  Future<SpotifyStatus?> spotifyStatus() async {
+    try {
+      final res = await http
+          .get(Uri.https('spotify.statuspage.io', '/api/v2/summary.json'))
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return null;
+      return parseSpotifyStatus(jsonDecode(res.body) as Map<String, dynamic>);
     } catch (_) {
       return null;
     }

@@ -59,6 +59,9 @@ class _NerdHomeState extends State<NerdHome> {
   final _readings = <String, _Reading>{};
   final _netHistory = <int>[];
   bool _netUp = true;
+  final _spotifyHistory = <int>[];
+  bool _spotifyUp = true;
+  SpotifyStatus? _spotifyStatus;
   Timer? _timer;
   SpotifySession? _session;
   bool _polling = false;
@@ -95,8 +98,12 @@ class _NerdHomeState extends State<NerdHome> {
       await Future.wait([
         for (final g in groups) _readGroup(g),
         // The internet is checked less often than the speakers.
-        if (_tick++ % 3 == 0) _readInternet(),
+        if (_tick % 3 == 0) _readInternet(),
+        if (_tick % 3 == 0) _readSpotifyLatency(),
+        // The status page changes slowly: about once a minute.
+        if (_tick % 20 == 0) _readSpotifyStatus(),
       ]);
+      _tick++;
       if (mounted) setState(() {});
     } finally {
       _polling = false;
@@ -120,6 +127,20 @@ class _NerdHomeState extends State<NerdHome> {
       r.rxHistory.add(r.rate?.rxKbps ?? 0);
       if (r.rxHistory.length > 24) r.rxHistory.removeAt(0);
     }
+  }
+
+  Future<void> _readSpotifyLatency() async {
+    final ms = await widget.probe.spotifyLatencyMs();
+    _spotifyUp = ms != null;
+    if (ms != null) {
+      _spotifyHistory.add(ms);
+      if (_spotifyHistory.length > 24) _spotifyHistory.removeAt(0);
+    }
+  }
+
+  Future<void> _readSpotifyStatus() async {
+    // Keep the last answer when the page can't be reached.
+    _spotifyStatus = await widget.probe.spotifyStatus() ?? _spotifyStatus;
   }
 
   Future<void> _readInternet() async {
@@ -169,6 +190,9 @@ class _NerdHomeState extends State<NerdHome> {
                   _Header(
                     netUp: _netUp,
                     netHistory: _netHistory,
+                    spotifyUp: _spotifyUp,
+                    spotifyHistory: _spotifyHistory,
+                    spotifyStatus: _spotifyStatus,
                     onMusic: c.groups.isEmpty ? null : _music,
                     onSettings: widget.settings == null ? null : _openSettings,
                   ),
@@ -231,11 +255,17 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.netUp,
     required this.netHistory,
+    required this.spotifyUp,
+    required this.spotifyHistory,
+    required this.spotifyStatus,
     this.onMusic,
     this.onSettings,
   });
   final bool netUp;
   final List<int> netHistory;
+  final bool spotifyUp;
+  final List<int> spotifyHistory;
+  final SpotifyStatus? spotifyStatus;
   final VoidCallback? onMusic;
   final VoidCallback? onSettings;
 
@@ -266,6 +296,28 @@ class _Header extends StatelessWidget {
                     fontSize: 12,
                   ),
                 ),
+                Text(
+                  spotifyUp
+                      ? 'spotify api  ${spotifyHistory.isEmpty ? '--' : spotifyHistory.last} ms  '
+                            '${spark(spotifyHistory, max: 400)}'
+                      : 'spotify api  UNREACHABLE',
+                  style: TextStyle(
+                    color: spotifyUp ? muted : theme.colorScheme.error,
+                    fontSize: 12,
+                  ),
+                ),
+                if (spotifyStatus != null)
+                  Text(
+                    'spotify status  ${spotifyStatus!.ok ? 'OK' : spotifyStatus!.indicator.toUpperCase()}'
+                    '  ${spotifyStatus!.description}'
+                    '${spotifyStatus!.incidents.isEmpty ? '' : '\n  ! ${spotifyStatus!.incidents.join('\n  ! ')}'}',
+                    style: TextStyle(
+                      color: spotifyStatus!.ok
+                          ? muted
+                          : theme.colorScheme.error,
+                      fontSize: 12,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -487,10 +539,10 @@ class _Cmd extends StatelessWidget {
     child: TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
-        minimumSize: const Size(44, 36),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(36, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
       ),
-      child: Text('[$label]', style: _mono),
+      child: Text('[$label]', style: _mono.copyWith(fontSize: 12)),
     ),
   );
 }

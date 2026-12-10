@@ -70,7 +70,9 @@ it out to split it off.
 its link type (wired or Wi-Fi), how fast the speaker answers on your network,
 live throughput (about the stream's bitrate while music plays), firmware, and
 how the internet connection is doing. The internet check only opens a
-connection to 1.1.1.1 and times it; nothing is sent.
+connection to 1.1.1.1 and times it; nothing is sent. The header also shows
+the round trip to Spotify's API and what Spotify's status page
+(spotify.statuspage.io) reports, including open incidents.
 
 <p>
   <img src="docs/screenshots/nerd-home.png" width="200" alt="Nerd home">

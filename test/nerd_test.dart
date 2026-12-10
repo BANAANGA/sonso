@@ -25,6 +25,14 @@ class _Probe extends NetworkProbe {
       const ZpInfo(software: '86.12', hardware: '2.2');
   @override
   Future<int?> internetLatencyMs() async => 23;
+  @override
+  Future<int?> spotifyLatencyMs() async => 61;
+  @override
+  Future<SpotifyStatus?> spotifyStatus() async => const SpotifyStatus(
+    indicator: 'minor',
+    description: 'Degraded performance',
+    incidents: ['Playback errors'],
+  );
 }
 
 class _Controller extends SonosController {
@@ -75,6 +83,9 @@ void main() {
     expect(find.textContaining('160 kbit/s'), findsWidgets);
     expect(find.textContaining('fw 86.12'), findsOneWidget);
     expect(find.textContaining('23 ms'), findsOneWidget);
+    expect(find.textContaining('spotify api  61 ms'), findsOneWidget);
+    expect(find.textContaining('MINOR'), findsOneWidget);
+    expect(find.textContaining('Playback errors'), findsOneWidget);
     expect(find.byTooltip('Previous'), findsOneWidget);
     expect(find.byTooltip('Next'), findsOneWidget);
     expect(find.byTooltip('Queue'), findsOneWidget);

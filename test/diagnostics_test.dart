@@ -47,4 +47,26 @@ void main() {
     expect(z.software, '86.12-83150');
     expect(z.hardware, '1.2.3-2.2');
   });
+
+  test('reads the Spotify status page, keeping only open incidents', () {
+    final s = parseSpotifyStatus({
+      'status': {'indicator': 'major', 'description': 'Partial outage'},
+      'incidents': [
+        {'name': 'Search is slow', 'status': 'investigating'},
+        {'name': 'Old problem', 'status': 'resolved'},
+      ],
+    })!;
+    expect(s.ok, isFalse);
+    expect(s.incidents, ['Search is slow']);
+    expect(
+      parseSpotifyStatus({
+        'status': {
+          'indicator': 'none',
+          'description': 'All Systems Operational',
+        },
+      })!.ok,
+      isTrue,
+    );
+    expect(parseSpotifyStatus({}), isNull);
+  });
 }

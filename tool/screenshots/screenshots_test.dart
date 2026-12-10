@@ -794,4 +794,13 @@ class _DemoProbe extends NetworkProbe {
 
   @override
   Future<int?> internetLatencyMs() async => 18;
+
+  @override
+  Future<int?> spotifyLatencyMs() async => 64;
+
+  @override
+  Future<SpotifyStatus?> spotifyStatus() async => const SpotifyStatus(
+    indicator: 'none',
+    description: 'All Systems Operational',
+  );
 }
