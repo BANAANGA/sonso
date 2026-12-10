@@ -20,7 +20,7 @@ import 'ui/orbit/orbit_home.dart';
 import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
 import 'ui/themes.dart';
-import 'update/mac_updater.dart';
+import 'update/app_updater.dart';
 
 void main() {
   runApp(const SonsoApp());
@@ -50,10 +50,10 @@ class _SonsoAppState extends State<SonsoApp> {
     _startSettingsAndSpotify();
     _shareSub = shares.shares.listen(_onShared);
     shares.start();
-    if (Platform.isMacOS) _checkForUpdate();
+    if (Platform.isMacOS || Platform.isWindows) _checkForUpdate();
   }
 
-  /// macOS has no store to update from: look on GitHub and offer to install.
+  /// macOS and Windows have no store to update from: look on GitHub and offer to install.
   Future<void> _checkForUpdate() async {
     await Future<void>.delayed(const Duration(seconds: 4));
     final current = (await PackageInfo.fromPlatform()).version;

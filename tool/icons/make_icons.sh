@@ -30,6 +30,12 @@ for px in 16 32 64 128 256 512 1024; do
   rsvg-convert -w "$px" -h "$px" "$src/sonso.svg" -o "$mac/app_icon_$px.png"
 done
 
+# Windows app icon (several sizes in one .ico)
+tmp=$(mktemp -d)
+for px in 16 24 32 48 64 128 256; do r sonso "$px" "$tmp/$px.png"; done
+magick "$tmp"/16.png "$tmp"/24.png "$tmp"/32.png "$tmp"/48.png "$tmp"/64.png "$tmp"/128.png "$tmp"/256.png windows/runner/resources/app_icon.ico
+rm -rf "$tmp"
+
 # Linux (shipped next to the executable) and README
 r sonso 256 linux/sonso.png
 r sonso 512 docs/icon.png

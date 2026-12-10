@@ -148,6 +148,40 @@ jobs:
           files: dist/*
           generate_release_notes: true
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build Windows app and installer
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
+          flutter build windows --release \
+            --build-name "$VERSION" --build-number "${{ github.run_number }}"
+          mkdir dist
+          # Portable copy: unzip anywhere and run sonso.exe.
+          (cd build/windows/x64/runner/Release && 7z a -tzip "$GITHUB_WORKSPACE/dist/sonso-$VERSION-windows-portable.zip" .)
+          # Installer (also what the in-app updater downloads).
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DAppVersion=$VERSION" packaging/windows/sonso.iss
+          ls -l dist
+
+      - uses: softprops/action-gh-release@v3
+        if: github.ref_type == 'tag'
+        with:
+          files: dist/*
+          generate_release_notes: true
+
   pacman-build:
     # Arch package (sonso-bin) and a pacman repository database for it.
     needs: linux

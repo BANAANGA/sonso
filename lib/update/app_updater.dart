@@ -5,10 +5,16 @@ import 'package:http/http.dart' as http;
 
 /// A newer Sonso release that can be installed over the running app.
 class AppUpdate {
-  const AppUpdate({required this.version, required this.zipUrl});
+  const AppUpdate({required this.version, required this.url});
   final String version;
-  final String zipUrl;
+
+  /// The macOS zip or the Windows installer, whichever fits this computer.
+  final String url;
 }
+
+/// The release file that updates this platform's app.
+String get updateAssetSuffix =>
+    Platform.isWindows ? '-windows-setup.exe' : '-macos.zip';
 
 /// True when [latest] ("0.11.0" or "v0.11.0") is newer than [current].
 bool isNewerVersion(String latest, String current) {
@@ -25,16 +31,21 @@ bool isNewerVersion(String latest, String current) {
   return false;
 }
 
-/// Picks the macOS zip out of a GitHub "latest release" response, if the
-/// release is newer than [current].
-AppUpdate? updateFromRelease(Map<String, dynamic> release, String current) {
+/// Picks this platform's file out of a GitHub "latest release" response, if
+/// the release is newer than [current].
+AppUpdate? updateFromRelease(
+  Map<String, dynamic> release,
+  String current, {
+  String? suffix,
+}) {
+  suffix ??= updateAssetSuffix;
   final tag = release['tag_name'] as String?;
   if (tag == null || !isNewerVersion(tag, current)) return null;
   for (final a in (release['assets'] as List? ?? []).whereType<Map>()) {
     final name = a['name'] as String? ?? '';
     final url = a['browser_download_url'] as String?;
-    if (name.endsWith('-macos.zip') && url != null) {
-      return AppUpdate(version: tag.replaceFirst('v', ''), zipUrl: url);
+    if (name.endsWith(suffix) && url != null) {
+      return AppUpdate(version: tag.replaceFirst('v', ''), url: url);
     }
   }
   return null;
@@ -67,29 +78,16 @@ String? runningBundle() {
   return i < 0 ? null : exe.substring(0, i + 4);
 }
 
-/// Downloads [update], swaps it in place of the running app, and starts the
-/// new one. Does not return on success. Throws with a readable message.
-///
-/// The app downloads the zip itself, so macOS puts no quarantine mark on it
-/// and no "unidentified developer" warning appears for updates.
-Future<void> installUpdate(
-  AppUpdate update, {
+Future<void> _download(
+  String url,
+  File to,
   void Function(double?)? onProgress,
-}) async {
-  final bundle = runningBundle();
-  if (bundle == null) throw 'Sonso is not running from an app bundle.';
-  if (FileSystemEntity.typeSync(bundle) != FileSystemEntityType.directory) {
-    throw 'Could not find the installed app.';
-  }
-  final dir = await Directory.systemTemp.createTemp('sonso-update');
-  final zip = File('${dir.path}/update.zip');
+) async {
   final client = http.Client();
   try {
-    final res = await client.send(
-      http.Request('GET', Uri.parse(update.zipUrl)),
-    );
+    final res = await client.send(http.Request('GET', Uri.parse(url)));
     if (res.statusCode != 200) throw 'Download failed (${res.statusCode}).';
-    final sink = zip.openWrite();
+    final sink = to.openWrite();
     var got = 0;
     await for (final chunk in res.stream) {
       sink.add(chunk);
@@ -101,6 +99,38 @@ Future<void> installUpdate(
   } finally {
     client.close();
   }
+}
+
+/// Downloads [update], installs it over the running app and starts the new
+/// one. Does not return on success. Throws with a readable message.
+///
+/// The app downloads the file itself, so the system puts no "downloaded from
+/// the internet" mark on it and no unidentified-developer warning appears.
+Future<void> installUpdate(
+  AppUpdate update, {
+  void Function(double?)? onProgress,
+}) async {
+  final dir = await Directory.systemTemp.createTemp('sonso-update');
+  if (Platform.isWindows) {
+    final setup = File('${dir.path}\\Sonso-Setup.exe');
+    await _download(update.url, setup, onProgress);
+    // The installer closes Sonso, replaces it and starts the new version.
+    await Process.start(setup.path, [
+      '/SILENT',
+      '/SUPPRESSMSGBOXES',
+      '/CLOSEAPPLICATIONS',
+      '/NORESTART',
+    ], mode: ProcessStartMode.detached);
+    exit(0);
+  }
+
+  final bundle = runningBundle();
+  if (bundle == null) throw 'Sonso is not running from an app bundle.';
+  if (FileSystemEntity.typeSync(bundle) != FileSystemEntityType.directory) {
+    throw 'Could not find the installed app.';
+  }
+  final zip = File('${dir.path}/update.zip');
+  await _download(update.url, zip, onProgress);
   final out = '${dir.path}/out';
   final unzip = await Process.run('/usr/bin/ditto', [
     '-x',
