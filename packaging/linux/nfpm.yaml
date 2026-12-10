@@ -1,0 +1,29 @@
+# Builds the .deb and .rpm from the Linux bundle (see release.yml).
+name: sonso
+arch: amd64
+platform: linux
+version: ${VERSION}
+section: sound
+maintainer: BANAANGA <93873580+BANAANGA@users.noreply.github.com>
+description: Alternative Sonos controller with Spotify search and several interfaces
+homepage: https://github.com/BANAANGA/sonso
+license: MIT
+depends:
+  - libgtk-3-0
+overrides:
+  rpm:
+    depends:
+      - gtk3
+contents:
+  - src: ./bundle
+    dst: /opt/sonso
+    type: tree
+  - src: /opt/sonso/sonso
+    dst: /usr/bin/sonso
+    type: symlink
+  - src: ./packaging/aur/sonso.desktop
+    dst: /usr/share/applications/net.sonso.sonso.desktop
+  - src: ./bundle/data/sonso.png
+    dst: /usr/share/icons/hicolor/256x256/apps/sonso.png
+  - src: ./LICENSE
+    dst: /usr/share/licenses/sonso/LICENSE

@@ -210,6 +210,13 @@ your system (`pacman -Syu`, Pamac or Discover). The repository is not signed,
 which is what `SigLevel = Optional TrustAll` allows; the package itself is
 built by this repo's GitHub workflow. `packaging/aur/PKGBUILD` is the recipe.
 
+#### AppImage, Debian/Ubuntu and Fedora
+
+Each release also has `sonso-<version>-x86_64.AppImage` (make it executable and
+run it), `sonso-<version>-amd64.deb` (`sudo apt install ./sonso-*.deb`) and
+`sonso-<version>-x86_64.rpm` (`sudo dnf install ./sonso-*.rpm`). They need the
+GTK 3 runtime, which most desktops have.
+
 #### Updating on Linux
 
 Close Sonso, then run the install command again:
@@ -284,3 +291,7 @@ Code layout:
 - `lib/spotify/` – Spotify login, library and link parsing
 - `lib/settings/` – saved preferences (theme, Client ID)
 - `lib/ui/` – screens, widgets and themes
+
+## License
+
+[MIT](LICENSE)

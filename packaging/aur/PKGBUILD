@@ -6,16 +6,18 @@ pkgrel=1
 pkgdesc='Alternative Sonos controller with Spotify search and several interfaces'
 arch=('x86_64')
 url='https://github.com/BANAANGA/sonso'
-license=('unknown')
+license=('MIT')
 depends=('gtk3')
 provides=('sonso')
 conflicts=('sonso')
 options=('!strip')
 source=("$_name-$pkgver-linux-x64.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-linux-x64.tar.gz"
-        'sonso.desktop')
+        'sonso.desktop'
+        'LICENSE')
 noextract=("$_name-$pkgver-linux-x64.tar.gz")
 sha256sums=('7b6003f1b23bdc3eecb0093470163766a3481fc9305236040df6f663e08bcd7e'
-            'f3e11c6c6712df89dbd6ea983e5cc3ecfb470b7873fe6a56ab4fc8ae40848bd2')
+            'f3e11c6c6712df89dbd6ea983e5cc3ecfb470b7873fe6a56ab4fc8ae40848bd2'
+            '33d8cdf6c141b1cd6be106ae5860ac913b9ca6f3ff2332231eba828bef12d5b9')
 
 package() {
   install -d "$pkgdir/opt/$_name"
@@ -25,6 +27,7 @@ package() {
   install -d "$pkgdir/usr/bin"
   ln -s "/opt/$_name/sonso" "$pkgdir/usr/bin/sonso"
 
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$srcdir/sonso.desktop" \
     "$pkgdir/usr/share/applications/net.sonso.sonso.desktop"
   install -Dm644 "$pkgdir/opt/$_name/data/sonso.png" \

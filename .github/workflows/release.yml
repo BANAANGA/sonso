@@ -166,7 +166,7 @@ jobs:
           useradd -m builder
           cp -r packaging/aur /home/builder/pkg
           chown -R builder /home/builder/pkg
-          sudo -u builder bash -c 'cd ~/pkg && updpkgsums && makepkg -f --noconfirm'
+          sudo -u builder bash -c 'cd ~/pkg && updpkgsums && makepkg -fd --noconfirm'
           mkdir repo
           cp /home/builder/pkg/sonso-bin-*.pkg.tar.zst repo/
           cd repo
@@ -181,6 +181,49 @@ jobs:
         with:
           name: pacman-repo
           path: repo/*
+
+  linux-packages:
+    # AppImage, .deb and .rpm from the Linux bundle.
+    needs: linux
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the bundle
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          gh release download "v$VERSION" -p "sonso-$VERSION-linux-x64.tar.gz"
+          mkdir bundle
+          tar -xzf "sonso-$VERSION-linux-x64.tar.gz" -C bundle
+
+      - name: Build .deb and .rpm
+        run: |
+          curl -fsSL -o nfpm.tgz https://github.com/goreleaser/nfpm/releases/download/v2.41.1/nfpm_2.41.1_Linux_x86_64.tar.gz
+          tar -xzf nfpm.tgz nfpm
+          mkdir dist
+          ./nfpm package -f packaging/linux/nfpm.yaml -p deb -t "dist/sonso-$VERSION-amd64.deb"
+          ./nfpm package -f packaging/linux/nfpm.yaml -p rpm -t "dist/sonso-$VERSION-x86_64.rpm"
+
+      - name: Build the AppImage
+        run: |
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          mkdir -p AppDir/usr/lib
+          cp -r bundle AppDir/usr/lib/sonso
+          cp packaging/aur/sonso.desktop AppDir/sonso.desktop
+          cp bundle/data/sonso.png AppDir/sonso.png
+          printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/lib/sonso/sonso" "$@"\n' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir "dist/sonso-$VERSION-x86_64.AppImage"
+          ls -lh dist
+
+      - name: Attach to the release
+        run: gh release upload "v$VERSION" dist/* --clobber
 
   pacman-publish:
     needs: pacman-build
