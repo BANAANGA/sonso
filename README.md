@@ -66,6 +66,19 @@ it out to split it off.
   <img src="docs/screenshots/orbit-home.png" width="200" alt="Orbit home">
 </p>
 
+**Nerd**: a terminal-style dashboard. Next to what is playing, each room shows
+its link type (wired or Wi-Fi), how fast the speaker answers on your network,
+live throughput (about the stream's bitrate while music plays), firmware, and
+how the internet connection is doing. The internet check only opens a
+connection to 1.1.1.1 and times it; nothing is sent.
+
+<p>
+  <img src="docs/screenshots/nerd-home.png" width="200" alt="Nerd home">
+</p>
+
+Every theme can be recoloured: **Settings → Accent colour / Background colour**
+(a palette or your own `#RRGGBB`).
+
 The screenshots show made-up demo rooms and tracks.
 
 ## Features
@@ -88,9 +101,9 @@ The screenshots show made-up demo rooms and tracks.
   radio stations) are hidden until you turn them on in Settings.
 - **Spotify search**: find songs, albums and playlists and play them on any group.
 - **Spotify links without logging in**: share a playlist, album or song from
-  the Spotify app to Sonso (Android), or paste a link in the Spotify tab, and
+  the Spotify app to Sonso (Android), or paste a link (turn on **Settings → Show “paste a Spotify link”**), and
   pick the group to play it on.
-- **Queue**: see what's up next and jump to any track (Modern, S2 and Classic).
+- **Queue**: see what's up next and jump to any track, in every theme.
 - **Themes with their own interface** (Settings, the gear icon):
   - **Sonso**: one card per room, with every control on the card.
   - **Modern**: a single home page with a search bar, "Your system" room
@@ -101,6 +114,7 @@ The screenshots show made-up demo rooms and tracks.
     panes on a wide screen, side drawers on a phone.
   - **Sonsify**: music first, with Home, Search and Your Library tabs.
   - **Orbit**: rooms as orbs; drag music onto them, drop orbs on each other to group.
+  - **Nerd**: terminal look with live network stats per room.
 
   Long-press a favorite, playlist or album in S2 or Sonsify to shuffle it.
 - **App version** is shown in Settings and at the bottom of the speaker info page.

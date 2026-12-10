@@ -1,7 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Built-in looks for the app.
-enum AppThemeId { standard, sonosToday, sonosS2, sonosClassic, spotify, orbit }
+enum AppThemeId {
+  standard,
+  sonosToday,
+  sonosS2,
+  sonosClassic,
+  spotify,
+  orbit,
+  nerd,
+}
 
 class AppThemeInfo {
   const AppThemeInfo({
@@ -54,15 +62,33 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
     swatch: [Color(0xFF0E0E0E), Color(0xFF1C1C1C), Color(0xFFE6E6E6)],
     darkOnly: true,
   ),
+  AppThemeId.nerd: AppThemeInfo(
+    name: 'Nerd',
+    description: 'Terminal look with live network stats',
+    swatch: [Color(0xFF000000), Color(0xFF0B140D), Color(0xFF39FF7A)],
+    darkOnly: true,
+  ),
 };
 
-ThemeData buildTheme(AppThemeId id, Brightness brightness) {
+/// Colours the user picked in Settings; they win over the theme's own.
+class _Overrides {
+  const _Overrides(this.accent, this.background);
+  final int? accent;
+  final int? background;
+}
+
+_Overrides _overrides = const _Overrides(null, null);
+
+ThemeData buildTheme(
+  AppThemeId id,
+  Brightness brightness, {
+  int? accent,
+  int? background,
+}) {
+  _overrides = _Overrides(accent, background);
   final dark = brightness == Brightness.dark;
   return switch (id) {
-    AppThemeId.standard => ThemeData(
-      colorSchemeSeed: const Color(0xFF2E7D6B),
-      brightness: brightness,
-    ),
+    AppThemeId.standard => _standard(brightness),
     AppThemeId.sonosToday =>
       dark
           ? _custom(
@@ -147,8 +173,43 @@ ThemeData buildTheme(AppThemeId id, Brightness brightness) {
       radius: 24,
       pills: true,
     ),
+    AppThemeId.nerd => _custom(
+      brightness: Brightness.dark,
+      background: const Color(0xFF000000),
+      card: const Color(0xFF0B140D),
+      accent: const Color(0xFF39FF7A),
+      onAccent: const Color(0xFF000000),
+      text: const Color(0xFFD7FFE3),
+      mutedText: const Color(0xFF5E9A72),
+      radius: 0,
+      pills: false,
+    ),
   };
 }
+
+ThemeData _standard(Brightness brightness) {
+  final bg = _overrides.background;
+  final dark = bg == null ? brightness == Brightness.dark : _isDark(bg);
+  final theme = ThemeData(
+    colorSchemeSeed: Color(_overrides.accent ?? 0xFF2E7D6B),
+    brightness: dark ? Brightness.dark : Brightness.light,
+  );
+  if (bg == null) return theme;
+  final color = Color(bg);
+  return theme.copyWith(
+    scaffoldBackgroundColor: color,
+    canvasColor: color,
+    appBarTheme: theme.appBarTheme.copyWith(
+      backgroundColor: color,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: theme.cardTheme.copyWith(
+      color: Color.lerp(color, dark ? Colors.white : Colors.black, 0.07),
+    ),
+  );
+}
+
+bool _isDark(int argb) => Color(argb).computeLuminance() < 0.4;
 
 ThemeData _custom({
   required Brightness brightness,
@@ -163,6 +224,23 @@ ThemeData _custom({
   Color? appBar,
   Color? onAppBar,
 }) {
+  final o = _overrides;
+  if (o.accent != null) {
+    accent = Color(o.accent!);
+    onAccent = accent.computeLuminance() > 0.45
+        ? const Color(0xFF111111)
+        : const Color(0xFFFFFFFF);
+  }
+  if (o.background != null) {
+    background = Color(o.background!);
+    final dark = _isDark(o.background!);
+    brightness = dark ? Brightness.dark : Brightness.light;
+    text = dark ? const Color(0xFFF2F2F2) : const Color(0xFF1A1A1A);
+    mutedText = dark ? const Color(0xFF9E9E9E) : const Color(0xFF6B6B6B);
+    card = Color.lerp(background, dark ? Colors.white : Colors.black, 0.07)!;
+    appBar = null;
+    onAppBar = null;
+  }
   final base = ColorScheme.fromSeed(seedColor: accent, brightness: brightness);
   final scheme = base.copyWith(
     primary: accent,

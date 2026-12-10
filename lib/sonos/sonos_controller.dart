@@ -452,6 +452,15 @@ class SonosController extends ChangeNotifier {
 
   List<SonosFavorite> favorites = [];
 
+  /// Whether the "paste a Spotify link" field is shown. Off by default.
+  bool _showLinkPaste = false;
+  bool get showLinkPaste => _showLinkPaste;
+  set showLinkPaste(bool v) {
+    if (v == _showLinkPaste) return;
+    _showLinkPaste = v;
+    notifyListeners();
+  }
+
   /// Whether Sonos Favorites are shown. Off by default; see Settings.
   bool _showFavorites = false;
   bool get showFavorites => _showFavorites;

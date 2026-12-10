@@ -25,6 +25,8 @@ import 'package:sonso/ui/modern/modern_home.dart';
 import 'package:sonso/ui/music_page.dart';
 import 'package:sonso/ui/s2/s2_home.dart';
 import 'package:sonso/ui/settings_page.dart';
+import 'package:sonso/sonos/diagnostics.dart';
+import 'package:sonso/ui/nerd/nerd_home.dart';
 import 'package:sonso/ui/orbit/orbit_home.dart';
 import 'package:sonso/ui/sonsify/sonsify_home.dart';
 import 'package:sonso/ui/speakers_info_page.dart';
@@ -277,6 +279,24 @@ Future<void> _loadFonts() async {
     'Roboto-Bold.ttf',
   ]);
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+
+  // The Nerd interface asks for a monospace font; use one from the system.
+  for (final base in [
+    '/usr/share/fonts/TTF/DejaVuSansMono',
+    '/usr/share/fonts/dejavu/DejaVuSansMono',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSansMono',
+  ]) {
+    final regular = File('$base.ttf');
+    if (!regular.existsSync()) continue;
+    final loader = FontLoader('monospace');
+    for (final f in [regular, File('$base-Bold.ttf')]) {
+      if (f.existsSync()) {
+        loader.addFont(Future.value(ByteData.view(f.readAsBytesSync().buffer)));
+      }
+    }
+    await loader.load();
+    break;
+  }
 }
 
 Future<void> _preloadCovers(WidgetTester tester) async {
@@ -360,6 +380,28 @@ void main() {
       AppThemeId.standard,
       Brightness.light,
       HomePage(controller: c, settings: AppSettings()),
+    );
+  });
+
+  testWidgets('Nerd home', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'nerd-home',
+      AppThemeId.nerd,
+      Brightness.dark,
+      NerdHome(
+        controller: c,
+        settings: AppSettings(),
+        probe: _DemoProbe(),
+        pollEvery: const Duration(milliseconds: 50),
+      ),
+      animated: true,
+      then: () async {
+        for (var i = 0; i < 12; i++) {
+          await t.pump(const Duration(milliseconds: 120));
+        }
+      },
     );
   });
 
@@ -728,4 +770,28 @@ class _DemoSpotifyApi extends SpotifyApi {
     _i('playlist', 'Golden Oldies', 'someone · 120 songs', 2),
     _i('playlist', 'Golden Hour Chill', 'someone else · 48 songs', 3),
   ];
+}
+
+/// Made-up network readings for the Nerd screenshot.
+class _DemoProbe extends NetworkProbe {
+  final _calls = <String, int>{};
+  @override
+  Future<LinkSample?> sample(String ip) async {
+    final n = _calls.update(ip, (v) => v + 1, ifAbsent: () => 1);
+    final wifi = ip.hashCode.isOdd;
+    // About 320 kbit/s while streaming; the numbers wobble a little.
+    final bytes = (40000 + (n % 4) * 1500) * n;
+    return LinkSample(
+      at: DateTime(2026).add(Duration(seconds: 2 * n)),
+      latencyMs: 3 + ip.hashCode % 9,
+      ifaces: [IfaceStat(wifi ? 'ath0' : 'eth0', bytes, bytes ~/ 20)],
+    );
+  }
+
+  @override
+  Future<ZpInfo?> info(String ip) async =>
+      const ZpInfo(software: '86.12-83150', hardware: '1.20.1.6-2.2');
+
+  @override
+  Future<int?> internetLatencyMs() async => 18;
 }

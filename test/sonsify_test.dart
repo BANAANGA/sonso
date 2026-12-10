@@ -132,6 +132,10 @@ void main() {
     await t.tap(find.text('Search'));
     await t.pumpAndSettle();
     expect(find.text('Connect Spotify to search for music.'), findsOneWidget);
+    // Link pasting is off until it is enabled in Settings.
+    expect(find.text('Paste a Spotify link'), findsNothing);
+    c.showLinkPaste = true;
+    await t.pumpAndSettle();
     expect(find.text('Paste a Spotify link'), findsOneWidget);
     await t.tap(find.text('Your Library'));
     await t.pumpAndSettle();

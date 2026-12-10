@@ -15,6 +15,7 @@ import 'ui/classic/classic_home.dart';
 import 'ui/home_page.dart';
 import 'ui/modern/modern_home.dart';
 import 'ui/s2/s2_home.dart';
+import 'ui/nerd/nerd_home.dart';
 import 'ui/orbit/orbit_home.dart';
 import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
@@ -93,7 +94,10 @@ class _SonsoAppState extends State<SonsoApp> {
     }
   }
 
-  void _syncSettings() => controller.showFavorites = settings.showFavorites;
+  void _syncSettings() {
+    controller.showFavorites = settings.showFavorites;
+    controller.showLinkPaste = settings.showLinkPaste;
+  }
 
   Future<void> _startSettingsAndSpotify() async {
     await settings.load();
@@ -141,14 +145,29 @@ class _SonsoAppState extends State<SonsoApp> {
           debugShowCheckedModeBanner: false,
           navigatorKey: _navigatorKey,
           scaffoldMessengerKey: _messengerKey,
-          theme: buildTheme(id, Brightness.light),
-          darkTheme: buildTheme(id, Brightness.dark),
+          theme: buildTheme(
+            id,
+            Brightness.light,
+            accent: settings.accentColor,
+            background: settings.backgroundColor,
+          ),
+          darkTheme: buildTheme(
+            id,
+            Brightness.dark,
+            accent: settings.accentColor,
+            background: settings.backgroundColor,
+          ),
           themeMode: themeInfo[id]!.darkOnly
               ? ThemeMode.dark
               : settings.themeMode,
           // Every theme but the default brings its own interface.
           home: switch (id) {
             AppThemeId.spotify => SonsifyHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.nerd => NerdHome(
               controller: controller,
               spotify: spotify,
               settings: settings,

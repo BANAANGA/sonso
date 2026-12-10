@@ -14,6 +14,16 @@ class AppSettings extends ChangeNotifier {
   /// Show Sonos Favorites next to Spotify. Off by default.
   bool showFavorites = false;
 
+  /// Show the "paste a Spotify link" field. Off by default.
+  bool showLinkPaste = false;
+
+  /// Colour overrides (ARGB), or null for the theme's own.
+  int? accentColor;
+  int? backgroundColor;
+
+  static const _linkKey = 'show_link_paste';
+  static const _accentKey = 'accent_color';
+  static const _backgroundKey = 'background_color';
   static const _favoritesKey = 'show_sonos_favorites';
   static const _themeKey = 'theme';
   static const _modeKey = 'theme_mode';
@@ -28,7 +38,34 @@ class AppSettings extends ChangeNotifier {
         ThemeMode.values.asNameMap()[p.getString(_modeKey)] ?? ThemeMode.system;
     spotifyClientId = p.getString(_clientIdKey);
     showFavorites = p.getBool(_favoritesKey) ?? false;
+    showLinkPaste = p.getBool(_linkKey) ?? false;
+    accentColor = p.getInt(_accentKey);
+    backgroundColor = p.getInt(_backgroundKey);
     notifyListeners();
+  }
+
+  Future<void> setShowLinkPaste(bool value) async {
+    showLinkPaste = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(_linkKey, value);
+  }
+
+  Future<void> setAccentColor(int? value) async {
+    accentColor = value;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    value == null
+        ? await p.remove(_accentKey)
+        : await p.setInt(_accentKey, value);
+  }
+
+  Future<void> setBackgroundColor(int? value) async {
+    backgroundColor = value;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    value == null
+        ? await p.remove(_backgroundKey)
+        : await p.setInt(_backgroundKey, value);
   }
 
   Future<void> setShowFavorites(bool value) async {

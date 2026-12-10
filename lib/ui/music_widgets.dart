@@ -526,6 +526,7 @@ class _SpotifyLinkRowState extends State<SpotifyLinkRow> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.controller.showLinkPaste) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Row(

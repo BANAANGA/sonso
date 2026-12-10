@@ -98,9 +98,11 @@ class _MusicSourcesState extends State<MusicSources> {
               ),
             ),
           for (final s in MusicSource.values)
-            if (s == MusicSource.favorites
-                ? widget.controller.showFavorites
-                : widget.session != null)
+            if (switch (s) {
+              MusicSource.favorites => widget.controller.showFavorites,
+              MusicSource.link => widget.controller.showLinkPaste,
+              _ => widget.session != null,
+            })
               ListTile(
                 leading: Icon(s.icon),
                 title: Text(s.label),

@@ -26,6 +26,38 @@ class SettingsPage extends StatelessWidget {
             const _Header('Appearance'),
             _ThemePicker(settings: settings),
             _ModePicker(settings: settings),
+            _ColourPicker(
+              title: 'Accent colour',
+              value: settings.accentColor,
+              onChanged: settings.setAccentColor,
+              palette: const [
+                0xFF1ED760,
+                0xFF2E7D6B,
+                0xFF3B82F6,
+                0xFF8C7BFF,
+                0xFFEC4899,
+                0xFFEF4444,
+                0xFFF97316,
+                0xFFF2A33A,
+                0xFFEAB308,
+                0xFFE6E6E6,
+              ],
+            ),
+            _ColourPicker(
+              title: 'Background colour',
+              value: settings.backgroundColor,
+              onChanged: settings.setBackgroundColor,
+              palette: const [
+                0xFF000000,
+                0xFF121212,
+                0xFF2B2B2B,
+                0xFF1B2230,
+                0xFF14231C,
+                0xFF2A1A2E,
+                0xFFF3EFE8,
+                0xFFFFFFFF,
+              ],
+            ),
             const Divider(height: 32),
             const _Header('Music'),
             SwitchListTile(
@@ -36,6 +68,15 @@ class SettingsPage extends StatelessWidget {
               ),
               value: settings.showFavorites,
               onChanged: settings.setShowFavorites,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.link),
+              title: const Text('Show “paste a Spotify link”'),
+              subtitle: const Text(
+                'A field to play a copied Spotify playlist, album or song link.',
+              ),
+              value: settings.showLinkPaste,
+              onChanged: settings.setShowLinkPaste,
             ),
             const Divider(height: 32),
             const _Header('Spotify'),
@@ -107,6 +148,123 @@ class _ThemePicker extends StatelessWidget {
               ),
               secondary: _Swatch(colors: themeInfo[id]!.swatch),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A row of colour dots: the theme's own, a palette, and "custom" (hex).
+class _ColourPicker extends StatelessWidget {
+  const _ColourPicker({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    required this.palette,
+  });
+  final String title;
+  final int? value;
+  final void Function(int?) onChanged;
+  final List<int> palette;
+
+  Future<void> _custom(BuildContext context) async {
+    final field = TextEditingController(
+      text: value == null
+          ? ''
+          : '#${(value! & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+    );
+    final hex = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: '#RRGGBB'),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, field.text),
+            child: const Text('Use'),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    final m = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(hex?.trim() ?? '');
+    if (m != null) onChanged(0xFF000000 | int.parse(m.group(1)!, radix: 16));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget dot({
+      required Widget child,
+      required String tip,
+      required VoidCallback onTap,
+      required bool selected,
+      Color? color,
+    }) => Tooltip(
+      message: tip,
+      child: InkResponse(
+        onTap: onTap,
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 3 : 1,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              dot(
+                tip: 'Theme default',
+                selected: value == null,
+                onTap: () => onChanged(null),
+                child: const Icon(Icons.format_color_reset, size: 18),
+              ),
+              for (final c in palette)
+                dot(
+                  tip: '#${(c & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}',
+                  selected: value == c,
+                  color: Color(c),
+                  onTap: () => onChanged(c),
+                  child: const SizedBox.shrink(),
+                ),
+              dot(
+                tip: 'Custom colour',
+                selected: value != null && !palette.contains(value),
+                color: value != null && !palette.contains(value)
+                    ? Color(value!)
+                    : null,
+                onTap: () => _custom(context),
+                child: const Icon(Icons.edit, size: 16),
+              ),
+            ],
+          ),
         ],
       ),
     );
