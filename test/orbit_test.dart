@@ -14,6 +14,10 @@ class _Controller extends SonosController {
   @override
   Future<void> loadFavorites() async {}
   @override
+  Future<List<TrackInfo>> loadQueue(SonosGroup g) async => const [
+    TrackInfo(title: 'Queued Song', artist: 'Band', album: ''),
+  ];
+  @override
   Future<bool> playSpotify(
     SonosGroup g,
     SpotifyRef ref, {
@@ -87,6 +91,16 @@ void main() {
     expect(find.text('Kitchen'), findsOneWidget);
     expect(find.text('Bedroom'), findsOneWidget);
     expect(find.byTooltip('Road Trip'), findsOneWidget);
+
+    // Every room has previous, next and queue buttons.
+    expect(find.byTooltip('Previous'), findsNWidgets(2));
+    expect(find.byTooltip('Next'), findsNWidgets(2));
+    await t.tap(find.byTooltip('Queue').first);
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Queued Song'), findsOneWidget);
+    await t.tapAt(const Offset(10, 10)); // close the sheet
+    await t.pump(const Duration(seconds: 1));
 
     Future<void> drag(Finder from, Finder to) async {
       final g = await t.startGesture(t.getCenter(from));

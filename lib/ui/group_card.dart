@@ -5,6 +5,7 @@ import '../sonos/sonos_controller.dart';
 import '../spotify/spotify_auth.dart';
 import 'group_sheet.dart';
 import 'music_page.dart';
+import 'player_common.dart';
 import 'sound_sheet.dart';
 
 class GroupCard extends StatelessWidget {
@@ -87,6 +88,11 @@ class GroupCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Queue',
+                  icon: const Icon(Icons.queue_music),
+                  onPressed: () => showQueueSheet(context, controller, group),
                 ),
                 IconButton(
                   tooltip: 'Sound & settings',

@@ -421,6 +421,12 @@ class NowPlayingPage extends StatelessWidget {
                         ),
                         const Spacer(),
                         IconButton(
+                          tooltip: 'Queue',
+                          icon: const Icon(Icons.queue_music),
+                          onPressed: () =>
+                              showQueueSheet(context, controller, g),
+                        ),
+                        IconButton(
                           tooltip: 'Group rooms',
                           icon: const Icon(Icons.speaker_group_outlined),
                           onPressed: controller.busy

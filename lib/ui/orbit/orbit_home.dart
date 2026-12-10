@@ -425,6 +425,36 @@ class _Orb extends StatelessWidget {
             ),
           ),
           label,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Previous',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.skip_previous),
+                onPressed: state.track?.canSkip == false
+                    ? null
+                    : () => controller.previous(group),
+              ),
+              IconButton(
+                tooltip: 'Queue',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.queue_music),
+                onPressed: () {
+                  onSelect();
+                  showQueueSheet(context, controller, group);
+                },
+              ),
+              IconButton(
+                tooltip: 'Next',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.skip_next),
+                onPressed: state.track?.canSkip == false
+                    ? null
+                    : () => controller.next(group),
+              ),
+            ],
+          ),
           if (group.members.length > 1)
             TextButton.icon(
               onPressed: () =>

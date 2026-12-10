@@ -209,3 +209,35 @@ class _QueueListState extends State<QueueList> {
     );
   }
 }
+
+/// The play queue of [group] in a bottom sheet; tap a track to jump to it.
+void showQueueSheet(
+  BuildContext context,
+  SonosController controller,
+  SonosGroup group,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => FractionallySizedBox(
+      heightFactor: 0.8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              'Queue',
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+          Expanded(
+            child: QueueList(controller: controller, group: group),
+          ),
+        ],
+      ),
+    ),
+  );
+}

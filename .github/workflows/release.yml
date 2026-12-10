@@ -172,9 +172,10 @@ jobs:
           cd repo
           repo-add sonso.db.tar.zst sonso-bin-*.pkg.tar.zst
           # pacman asks for plain names; GitHub can't serve symlinks.
-          cp sonso.db.tar.zst sonso.db
-          cp sonso.files.tar.zst sonso.files
-          rm sonso.db.tar.zst sonso.files.tar.zst sonso.db.tar.zst.old sonso.files.tar.zst.old 2>/dev/null || true
+          rm -f sonso.db sonso.files
+          mv sonso.db.tar.zst sonso.db
+          mv sonso.files.tar.zst sonso.files
+          rm -f ./*.old
           ls -l
 
       - uses: actions/upload-artifact@v4
