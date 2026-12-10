@@ -572,6 +572,22 @@ class SonosController extends ChangeNotifier {
     }
   }
 
+  /// Takes one speaker out of its group so it plays on its own. Works for
+  /// the group's coordinator too; the others carry on without it.
+  Future<void> leaveGroup(SonosSpeaker sp) async {
+    busy = true;
+    notifyListeners();
+    try {
+      await SonosApi.leave(sp.ip);
+    } catch (e) {
+      error = 'Ungrouping failed: $e';
+    } finally {
+      busy = false;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await refresh();
+    }
+  }
+
   /// Splits every group so each speaker plays on its own.
   Future<void> ungroupAll() async {
     busy = true;

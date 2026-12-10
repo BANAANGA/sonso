@@ -51,7 +51,7 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
   AppThemeId.orbit: AppThemeInfo(
     name: 'Orbit',
     description: 'Rooms as orbs: drag music onto them',
-    swatch: [Color(0xFF0B0B1E), Color(0xFF1A1A3A), Color(0xFF8C7BFF)],
+    swatch: [Color(0xFF0E0E0E), Color(0xFF1C1C1C), Color(0xFFE6E6E6)],
     darkOnly: true,
   ),
 };
@@ -138,12 +138,12 @@ ThemeData buildTheme(AppThemeId id, Brightness brightness) {
     ),
     AppThemeId.orbit => _custom(
       brightness: Brightness.dark,
-      background: const Color(0xFF0B0B1E),
-      card: const Color(0xFF1A1A3A),
-      accent: const Color(0xFF8C7BFF),
-      onAccent: const Color(0xFF0B0B1E),
-      text: const Color(0xFFF1EFFF),
-      mutedText: const Color(0xFFA7A3CC),
+      background: const Color(0xFF0E0E0E),
+      card: const Color(0xFF1C1C1C),
+      accent: const Color(0xFFE6E6E6),
+      onAccent: const Color(0xFF0E0E0E),
+      text: const Color(0xFFF2F2F2),
+      mutedText: const Color(0xFF9E9E9E),
       radius: 24,
       pills: true,
     ),

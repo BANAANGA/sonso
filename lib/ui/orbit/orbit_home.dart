@@ -137,13 +137,7 @@ class _OrbitHomeState extends State<OrbitHome>
 
   Future<void> _release(_Member m) {
     HapticFeedback.mediumImpact();
-    return c.setGroupMembers(
-      m.group,
-      m.group.members
-          .map((x) => x.uuid)
-          .where((u) => u != m.speaker.uuid)
-          .toSet(),
-    );
+    return c.leaveGroup(m.speaker);
   }
 
   @override
@@ -161,7 +155,7 @@ class _OrbitHomeState extends State<OrbitHome>
                 radius: 1.2,
                 colors: [
                   Color.alphaBlend(
-                    theme.colorScheme.primary.withValues(alpha: 0.18),
+                    theme.colorScheme.primary.withValues(alpha: 0.05),
                     theme.scaffoldBackgroundColor,
                   ),
                   theme.scaffoldBackgroundColor,
@@ -292,6 +286,7 @@ class _Canvas extends StatelessWidget {
                         onDrop: (d) => onDrop(g, d),
                         onMerge: (from) => onMerge(from, g),
                         onMoveSpeaker: (m) => onMoveSpeaker(m, g),
+                        onRelease: onRelease,
                       ),
                   ],
                 ),
@@ -304,11 +299,8 @@ class _Canvas extends StatelessWidget {
   }
 }
 
-Color _roomColor(String name) {
-  final hue = (name.codeUnits.fold<int>(7, (a, b) => a * 31 + b) % 360)
-      .toDouble();
-  return HSLColor.fromAHSL(1, hue, 0.7, 0.62).toColor();
-}
+/// Every orb uses the same soft white; the covers bring the colour.
+const _orbColor = Color(0xFFE6E6E6);
 
 /// One room: spinning cover, volume ring, speakers orbiting around it.
 class _Orb extends StatelessWidget {
@@ -323,6 +315,7 @@ class _Orb extends StatelessWidget {
     required this.onDrop,
     required this.onMerge,
     required this.onMoveSpeaker,
+    required this.onRelease,
   });
   final SonosController controller;
   final SonosGroup group;
@@ -333,6 +326,7 @@ class _Orb extends StatelessWidget {
   final void Function(_Drop) onDrop;
   final void Function(SonosGroup) onMerge;
   final void Function(_Member) onMoveSpeaker;
+  final void Function(_Member) onRelease;
 
   int get _volume {
     final s = controller.stateOf(group);
@@ -354,7 +348,7 @@ class _Orb extends StatelessWidget {
     final theme = Theme.of(context);
     final state = controller.stateOf(group);
     final playing = isPlaying(state);
-    final color = _roomColor(group.coordinator.name);
+    final color = _orbColor;
     final orb = size * 0.78;
     final label = Column(
       mainAxisSize: MainAxisSize.min,
@@ -424,11 +418,20 @@ class _Orb extends StatelessWidget {
                       radius: orb / 2 + 10,
                       clock: clock,
                       color: color,
+                      onRemove: () =>
+                          onRelease(_Member(group, group.members[i])),
                     ),
               ],
             ),
           ),
           label,
+          if (group.members.length > 1)
+            TextButton.icon(
+              onPressed: () =>
+                  controller.setGroupMembers(group, {group.coordinatorUuid}),
+              icon: const Icon(Icons.link_off, size: 16),
+              label: const Text('Ungroup'),
+            ),
         ],
       ),
     );
@@ -718,7 +721,9 @@ class _Satellite extends StatelessWidget {
     required this.radius,
     required this.clock,
     required this.color,
+    required this.onRemove,
   });
+  final VoidCallback onRemove;
   final SonosController controller;
   final SonosGroup group;
   final SonosSpeaker speaker;
@@ -731,8 +736,8 @@ class _Satellite extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = group.members.length;
     final dot = Container(
-      width: 22,
-      height: 22,
+      width: 28,
+      height: 28,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -741,7 +746,7 @@ class _Satellite extends StatelessWidget {
       ),
       child: Text(
         speaker.name.characters.first.toUpperCase(),
-        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
       ),
     );
     return AnimatedBuilder(
@@ -754,13 +759,20 @@ class _Satellite extends StatelessWidget {
           child: child,
         );
       },
-      child: Tooltip(
-        message: speaker.name,
-        child: LongPressDraggable<_Member>(
-          data: _Member(group, speaker),
-          hapticFeedbackOnStart: true,
-          feedback: Material(color: Colors.transparent, child: dot),
-          childWhenDragging: Opacity(opacity: 0.3, child: dot),
+      child: LongPressDraggable<_Member>(
+        data: _Member(group, speaker),
+        hapticFeedbackOnStart: true,
+        feedback: Material(color: Colors.transparent, child: dot),
+        childWhenDragging: Opacity(opacity: 0.3, child: dot),
+        child: PopupMenuButton<void>(
+          padding: EdgeInsets.zero,
+          tooltip: speaker.name,
+          itemBuilder: (_) => [
+            PopupMenuItem<void>(
+              onTap: onRemove,
+              child: Text('Take ${speaker.name} out of the group'),
+            ),
+          ],
           child: dot,
         ),
       ),

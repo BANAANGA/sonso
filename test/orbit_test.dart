@@ -24,6 +24,10 @@ class _Controller extends SonosController {
   }
 
   @override
+  Future<void> leaveGroup(SonosSpeaker sp) async => left.add(sp.name);
+  final left = <String>[];
+
+  @override
   Future<void> setGroupMembers(SonosGroup group, Set<String> uuids) async {
     regrouped.add('${group.coordinator.name}: ${(uuids.toList()..sort())}');
   }
@@ -98,5 +102,35 @@ void main() {
 
     await drag(find.text('Bedroom'), find.text('Kitchen'));
     expect(c.regrouped, ['Kitchen: [A, B]']);
+  });
+
+  testWidgets('Orbit: a group can be ungrouped', (t) async {
+    t.view.physicalSize = const Size(1080, 2280);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final c = _Controller();
+    addTearDown(c.dispose);
+    c.groups = [
+      SonosGroup(id: 'a', coordinatorUuid: 'A', members: const [_a, _b]),
+    ];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(AppThemeId.orbit, Brightness.dark),
+        home: OrbitHome(controller: c),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.tap(find.text('Ungroup'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(c.regrouped, ['Kitchen: [A]']);
+
+    // Tapping a speaker's dot offers to take just that one out.
+    await t.tap(find.byTooltip('Bedroom'));
+    await t.pump(const Duration(seconds: 1));
+    t.widget<PopupMenuItem<void>>(find.byType(PopupMenuItem<void>)).onTap!();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(c.left, ['Bedroom']);
   });
 }
