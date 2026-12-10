@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'settings/app_settings.dart';
+
+import 'package:package_info_plus/package_info_plus.dart';
+
 import 'share/share_receiver.dart';
 import 'sonos/sonos_controller.dart';
 import 'spotify/spotify_auth.dart';
@@ -15,6 +19,7 @@ import 'ui/orbit/orbit_home.dart';
 import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
 import 'ui/themes.dart';
+import 'update/mac_updater.dart';
 
 void main() {
   runApp(const SonsoApp());
@@ -44,6 +49,48 @@ class _SonsoAppState extends State<SonsoApp> {
     _startSettingsAndSpotify();
     _shareSub = shares.shares.listen(_onShared);
     shares.start();
+    if (Platform.isMacOS) _checkForUpdate();
+  }
+
+  /// macOS has no store to update from: look on GitHub and offer to install.
+  Future<void> _checkForUpdate() async {
+    await Future<void>.delayed(const Duration(seconds: 4));
+    final current = (await PackageInfo.fromPlatform()).version;
+    final update = await checkForUpdate(current);
+    if (update == null || !mounted) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Update available'),
+        content: Text('Sonso ${update.version} is ready. Install it now?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Update and restart'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    _messengerKey.currentState?.showSnackBar(
+      const SnackBar(
+        content: Text('Downloading the update…'),
+        duration: Duration(minutes: 2),
+      ),
+    );
+    try {
+      await installUpdate(update);
+    } catch (e) {
+      _messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Update failed: $e')));
+    }
   }
 
   void _syncSettings() => controller.showFavorites = settings.showFavorites;

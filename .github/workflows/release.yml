@@ -109,3 +109,41 @@ jobs:
         with:
           files: dist/*.tar.gz
           generate_release_notes: true
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build macOS app
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
+          flutter build macos --release \
+            --build-name "$VERSION" --build-number "${{ github.run_number }}"
+          APP=build/macos/Build/Products/Release/Sonso.app
+          # No Apple developer account: sign ad hoc so the app runs at all.
+          codesign --force --deep --sign - "$APP"
+          mkdir dist stage
+          # The zip is what the app's own updater downloads.
+          ditto -c -k --keepParent "$APP" "dist/sonso-$VERSION-macos.zip"
+          # The disk image is for the first install.
+          cp -R "$APP" stage/
+          ln -s /Applications stage/Applications
+          hdiutil create -volname Sonso -srcfolder stage -ov -format UDZO \
+            "dist/sonso-$VERSION-macos.dmg"
+          ls -lh dist
+
+      - uses: softprops/action-gh-release@v3
+        if: github.ref_type == 'tag'
+        with:
+          files: dist/*
+          generate_release_notes: true

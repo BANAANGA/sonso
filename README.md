@@ -3,7 +3,7 @@
 # Sonso
 
 A simple, fast controller for Sonos speakers, built with Flutter.
-Runs on **Linux desktop** and **Android** (iOS planned).
+Runs on **Linux desktop**, **macOS** and **Android** (iOS planned).
 
 > Unofficial: Sonso is not affiliated with or endorsed by Sonos, Inc.
 
@@ -158,6 +158,20 @@ Or add it by hand:
 Download the APK for your phone from the
 [latest release](https://github.com/BANAANGA/sonso/releases/latest) and open it.
 Most current phones need `arm64-v8a`.
+
+### macOS
+
+1. Download `sonso-<version>-macos.dmg` from the
+   [latest release](https://github.com/BANAANGA/sonso/releases/latest), open
+   it and drag **Sonso** to **Applications**.
+2. The first time, macOS says it can't check the app, because Sonso isn't
+   signed with a paid Apple developer account. **Right-click Sonso → Open →
+   Open** (on macOS 15: System Settings → Privacy & Security → **Open
+   Anyway**). You only do this once.
+3. Allow Sonso to find devices on your local network when asked.
+
+**Updates** need no terminal: Sonso checks for new releases when it starts and
+offers to install them and restart itself.
 
 ### CachyOS / Arch Linux (and other x86_64 distros)
 

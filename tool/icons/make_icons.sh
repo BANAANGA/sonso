@@ -24,6 +24,12 @@ for f in "$ios"/Icon-App-*.png; do
   rsvg-convert -w "$px" -h "$px" -b '#121212' "$src/sonso-square.svg" -o "$f"
 done
 
+# macOS app icon
+mac=macos/Runner/Assets.xcassets/AppIcon.appiconset
+for px in 16 32 64 128 256 512 1024; do
+  rsvg-convert -w "$px" -h "$px" "$src/sonso.svg" -o "$mac/app_icon_$px.png"
+done
+
 # Linux (shipped next to the executable) and README
 r sonso 256 linux/sonso.png
 r sonso 512 docs/icon.png
