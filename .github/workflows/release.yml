@@ -148,32 +148,59 @@ jobs:
           files: dist/*
           generate_release_notes: true
 
-  aur:
-    # Publishes the Arch package (sonso-bin) once the Linux tarball exists.
-    # Does nothing until the AUR_SSH_KEY secret is set.
+  pacman-build:
+    # Arch package (sonso-bin) and a pacman repository database for it.
     needs: linux
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    env:
-      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    container: archlinux:base-devel
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set the version
-        if: env.AUR_SSH_KEY != ''
+      - name: Build the package
         run: |
-          sed -i "s/^pkgver=.*/pkgver=${GITHUB_REF_NAME#v}/; s/^pkgrel=.*/pkgrel=1/" packaging/aur/PKGBUILD
+          pacman -Syu --noconfirm --needed sudo pacman-contrib
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/; s/^pkgrel=.*/pkgrel=1/" packaging/aur/PKGBUILD
+          useradd -m builder
+          cp -r packaging/aur /home/builder/pkg
+          chown -R builder /home/builder/pkg
+          sudo -u builder bash -c 'cd ~/pkg && updpkgsums && makepkg -f --noconfirm'
+          mkdir repo
+          cp /home/builder/pkg/sonso-bin-*.pkg.tar.zst repo/
+          cd repo
+          repo-add sonso.db.tar.zst sonso-bin-*.pkg.tar.zst
+          # pacman asks for plain names; GitHub can't serve symlinks.
+          cp sonso.db.tar.zst sonso.db
+          cp sonso.files.tar.zst sonso.files
+          rm sonso.db.tar.zst sonso.files.tar.zst sonso.db.tar.zst.old sonso.files.tar.zst.old 2>/dev/null || true
+          ls -l
 
-      - name: Push to the AUR
-        if: env.AUR_SSH_KEY != ''
-        uses: KSXGitHub/github-actions-deploy-aur@v4.1.1
+      - uses: actions/upload-artifact@v4
         with:
-          pkgname: sonso-bin
-          pkgbuild: packaging/aur/PKGBUILD
-          assets: packaging/aur/sonso.desktop
-          updpkgsums: true
-          commit_username: BANAANGA
-          commit_email: 93873580+BANAANGA@users.noreply.github.com
-          ssh_private_key: ${{ env.AUR_SSH_KEY }}
-          commit_message: Update to ${{ github.ref_name }}
+          name: pacman-repo
+          path: repo/*
 
+  pacman-publish:
+    needs: pacman-build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacman-repo
+          path: repo
+
+      - name: Publish to the "pacman" release
+        run: |
+          gh release view pacman --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create pacman --repo "$GITHUB_REPOSITORY" \
+                 --title "Pacman repository" --prerelease --latest=false \
+                 --notes "Package repository for Arch-based distros. See the README."
+          # Only the newest package stays in the repository.
+          for a in $(gh release view pacman --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep '\.pkg\.tar\.zst$'); do
+            gh release delete-asset pacman "$a" --repo "$GITHUB_REPOSITORY" --yes
+          done
+          gh release upload pacman repo/* --repo "$GITHUB_REPOSITORY" --clobber

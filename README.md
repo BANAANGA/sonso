@@ -195,11 +195,20 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
 This puts the app in `~/.local/share/sonso`, adds a `sonso` command in
 `~/.local/bin`, and adds Sonso to your app menu.
 
-#### Arch Linux package
+#### Arch Linux package (pacman)
 
-`packaging/aur/` holds the `sonso-bin` package. Build and install it from a
-checkout with `makepkg -si`; once it is on the AUR, `paru -S sonso-bin` (or
-Pamac) installs and updates it like any other package.
+Add this to the end of `/etc/pacman.conf`:
+
+```ini
+[sonso]
+SigLevel = Optional TrustAll
+Server = https://github.com/BANAANGA/sonso/releases/download/pacman
+```
+
+Then `sudo pacman -Syu sonso-bin`. From then on Sonso updates with the rest of
+your system (`pacman -Syu`, Pamac or Discover). The repository is not signed,
+which is what `SigLevel = Optional TrustAll` allows; the package itself is
+built by this repo's GitHub workflow. `packaging/aur/PKGBUILD` is the recipe.
 
 #### Updating on Linux
 
