@@ -3,16 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../settings/app_settings.dart';
+import '../sonos/sonos_controller.dart';
 import '../spotify/spotify_auth.dart';
 import 'app_version.dart';
+import 'compat_report_page.dart';
 import 'themes.dart';
 
 const _desktopRedirect = 'http://127.0.0.1:43821/callback';
 const _mobileRedirect = 'sonso://callback';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.settings, this.spotify});
+  const SettingsPage({
+    super.key,
+    required this.settings,
+    this.spotify,
+    this.controller,
+  });
   final AppSettings settings;
+
+  /// For the compatibility report; without it that entry is hidden.
+  final SonosController? controller;
   final SpotifyAuth? spotify;
 
   @override
@@ -84,6 +94,19 @@ class SettingsPage extends StatelessWidget {
               _SpotifySettings(settings: settings, spotify: spotify!),
             const Divider(height: 32),
             const _Header('About'),
+            if (controller != null)
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: const Text('Compatibility report'),
+                subtitle: const Text(
+                  'Check how well your speakers work with Sonso',
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CompatReportPage(controller: controller!),
+                  ),
+                ),
+              ),
             const ListTile(
               leading: Icon(Icons.verified_outlined),
               title: Text('Version'),

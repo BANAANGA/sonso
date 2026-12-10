@@ -34,8 +34,11 @@ class HomePage extends StatelessWidget {
                   icon: const Icon(Icons.settings_outlined),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) =>
-                          SettingsPage(settings: settings!, spotify: spotify),
+                      builder: (_) => SettingsPage(
+                        settings: settings!,
+                        spotify: spotify,
+                        controller: controller,
+                      ),
                     ),
                   ),
                 ),

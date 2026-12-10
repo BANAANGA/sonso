@@ -62,8 +62,11 @@ class _ModernHomeState extends State<ModernHome> {
 
   void _openSettings() => Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) =>
-          SettingsPage(settings: widget.settings!, spotify: widget.spotify),
+      builder: (_) => SettingsPage(
+        settings: widget.settings!,
+        spotify: widget.spotify,
+        controller: widget.controller,
+      ),
     ),
   );
 

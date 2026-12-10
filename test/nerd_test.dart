@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonso/sonos/diagnostics.dart';
 import 'package:sonso/sonos/models.dart';
+import 'package:sonso/sonos/speaker_info.dart';
 import 'package:sonso/sonos/sonos_controller.dart';
 import 'package:sonso/ui/nerd/nerd_home.dart';
 import 'package:sonso/ui/themes.dart';
@@ -23,6 +24,12 @@ class _Probe extends NetworkProbe {
   @override
   Future<ZpInfo?> info(String ip) async =>
       const ZpInfo(software: '86.12', hardware: '2.2');
+  @override
+  Future<SpeakerInfo> speakerInfo(SonosDevice d) async => SpeakerInfo(device: d)
+    ..connection = 'WiFi'
+    ..wifiChannel = 11
+    ..noiseFloorDbm = -101
+    ..peers = [const PeerSignal(mac: 'x', from: 47, to: 40)];
   @override
   Future<int?> internetLatencyMs() async => 23;
   @override
@@ -82,6 +89,8 @@ void main() {
     expect(find.textContaining('wired'), findsOneWidget);
     expect(find.textContaining('160 kbit/s'), findsWidgets);
     expect(find.textContaining('fw 86.12'), findsOneWidget);
+    expect(find.textContaining('Strong (47)'), findsOneWidget);
+    expect(find.textContaining('ch 11'), findsOneWidget);
     expect(find.textContaining('23 ms'), findsOneWidget);
     expect(find.textContaining('spotify api  61 ms'), findsOneWidget);
     expect(find.textContaining('MINOR'), findsOneWidget);

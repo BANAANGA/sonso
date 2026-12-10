@@ -793,6 +793,16 @@ class _DemoProbe extends NetworkProbe {
       const ZpInfo(software: '86.12-83150', hardware: '1.20.1.6-2.2');
 
   @override
+  Future<SpeakerInfo> speakerInfo(SonosDevice d) async {
+    final wired = d.ip.hashCode.isEven;
+    return SpeakerInfo(device: d)
+      ..connection = wired ? 'Ethernet' : 'WiFi'
+      ..wifiChannel = wired ? null : 11
+      ..noiseFloorDbm = wired ? null : -101
+      ..peers = wired ? [] : [const PeerSignal(mac: 'x', from: 47, to: 40)];
+  }
+
+  @override
   Future<int?> internetLatencyMs() async => 18;
 
   @override

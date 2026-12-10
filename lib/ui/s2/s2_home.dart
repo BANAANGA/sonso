@@ -127,7 +127,11 @@ class _S2HomeState extends State<S2Home> {
                   ? const Center(child: CircularProgressIndicator())
                   : SafeArea(child: NoSpeakersView(controller: c)),
           if (widget.settings != null)
-            SettingsPage(settings: widget.settings!, spotify: widget.spotify)
+            SettingsPage(
+              settings: widget.settings!,
+              spotify: widget.spotify,
+              controller: widget.controller,
+            )
           else
             const SizedBox.shrink(),
         ];

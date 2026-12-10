@@ -67,7 +67,7 @@ it out to split it off.
 </p>
 
 **Nerd**: a terminal-style dashboard. Next to what is playing, each room shows
-its link type (wired or Wi-Fi), how fast the speaker answers on your network,
+its link type (wired or Wi-Fi), Wi-Fi signal and channel, how fast the speaker answers on your network,
 live throughput (about the stream's bitrate while music plays), firmware, and
 how the internet connection is doing. The internet check only opens a
 connection to 1.1.1.1 and times it; nothing is sent. The header also shows
@@ -80,6 +80,12 @@ the round trip to Spotify's API and what Spotify's status page
 
 Every theme can be recoloured: **Settings → Accent colour / Background colour**
 (a palette or your own `#RRGGBB`).
+
+**Compatibility report** (Settings → About): asks every speaker a set of
+read-only questions (model, firmware, which controls and music browsing
+answer) and shows a report you can copy and share. It contains no IP or MAC
+addresses, serial numbers or room names. Handy for testing older (S1)
+speakers.
 
 The screenshots show made-up demo rooms and tracks.
 

@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'models.dart';
+import 'speaker_info.dart';
+
 /// Interface counters from a speaker's /status/ifconfig page.
 class IfaceStat {
   const IfaceStat(this.name, this.rxBytes, this.txBytes);
@@ -157,6 +160,9 @@ class NetworkProbe {
       return null;
     }
   }
+
+  /// Model, firmware, connection type and Wi-Fi signal of a device.
+  Future<SpeakerInfo> speakerInfo(SonosDevice d) => fetchSpeakerInfo(d);
 
   Future<ZpInfo?> info(String ip) async {
     try {

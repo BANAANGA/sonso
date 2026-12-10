@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../settings/app_settings.dart';
 import '../../sonos/diagnostics.dart';
 import '../../sonos/models.dart';
+import '../../sonos/speaker_info.dart';
 import '../../sonos/sonos_controller.dart';
 import '../../spotify/spotify_api.dart';
 import '../../spotify/spotify_auth.dart';
@@ -50,6 +51,7 @@ class _Reading {
   LinkSample? last;
   LinkRate? rate;
   ZpInfo? zp;
+  SpeakerInfo? info;
   int? latencyMs;
   final rxHistory = <double>[];
 }
@@ -115,6 +117,18 @@ class _NerdHomeState extends State<NerdHome> {
     final r = _readings.putIfAbsent(g.coordinatorUuid, _Reading.new);
     final sample = await widget.probe.sample(ip);
     r.zp ??= await widget.probe.info(ip);
+    // Signal and channel change slowly: refresh them every few polls.
+    if (r.info == null || _tick % 10 == 0) {
+      final dev =
+          c.devices.where((d) => d.ip == ip).firstOrNull ??
+          SonosDevice(
+            uuid: g.coordinatorUuid,
+            room: g.coordinator.name,
+            ip: ip,
+            role: 'Room',
+          );
+      r.info = await widget.probe.speakerInfo(dev);
+    }
     if (sample == null) {
       r.latencyMs = null;
       return;
@@ -154,8 +168,11 @@ class _NerdHomeState extends State<NerdHome> {
 
   void _openSettings() => Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) =>
-          SettingsPage(settings: widget.settings!, spotify: widget.spotify),
+      builder: (_) => SettingsPage(
+        settings: widget.settings!,
+        spotify: widget.spotify,
+        controller: widget.controller,
+      ),
     ),
   );
 
@@ -462,6 +479,7 @@ class _Panel extends StatelessWidget {
                   row('volume', '${'█' * filled}${'░' * (20 - filled)} $vol'),
                   const Divider(height: 14),
                   row('link', link),
+                  row('signal', _signal(r?.info)),
                   row(
                     'rx',
                     '${_kbps(r?.rate?.rxKbps)}'
@@ -509,6 +527,24 @@ class _Panel extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// "Strong (47) · ch 11 · noise -101 dBm", or "wired".
+  String _signal(SpeakerInfo? i) {
+    if (i == null) return '--';
+    final wired = i.connection?.toLowerCase().contains('ethernet') == true;
+    final peer = i.bestPeerSignal;
+    final parts = <String>[
+      if (wired) 'wired (Ethernet)',
+      if (!wired && peer != null) '${signalLabel(peer)} ($peer)',
+      if (i.wifiChannel != null) 'ch ${i.wifiChannel}',
+      if (i.noiseFloorDbm != null) 'noise ${i.noiseFloorDbm} dBm',
+      if (i.connection != null && !wired) i.connection!,
+    ];
+    if (parts.isEmpty) {
+      return i.radioStatsUnavailable ? 'not reported by this speaker' : '--';
+    }
+    return parts.join(' · ');
   }
 
   void _step(int by) {

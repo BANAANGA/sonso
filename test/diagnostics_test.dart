@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonso/sonos/compat_report.dart';
 import 'package:sonso/sonos/diagnostics.dart';
 
 const _page = """<ZPSupportInfo><Command cmdline='/sbin/ifconfig'>ath0      Link encap:Ethernet  HWaddr 00:00:00:00:00:00
@@ -17,6 +18,16 @@ lo        Link encap:Local Loopback
 </Command></ZPSupportInfo>""";
 
 void main() {
+  test('finds streaming service numbers in favorites', () {
+    expect(
+      serviceTypes(
+        '<desc>SA_RINCON2311_X_#Svc2311-0-Token</desc> SA_RINCON3079_',
+      ),
+      {'2311', '3079'},
+    );
+    expect(serviceTypes('nothing here'), isEmpty);
+  });
+
   test('reads interface counters, skipping loopback', () {
     final i = parseIfconfig(_page);
     expect(i.map((e) => e.name), ['ath0', 'br0', 'eth0']);
