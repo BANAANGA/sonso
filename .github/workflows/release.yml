@@ -147,3 +147,33 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+
+  aur:
+    # Publishes the Arch package (sonso-bin) once the Linux tarball exists.
+    # Does nothing until the AUR_SSH_KEY secret is set.
+    needs: linux
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set the version
+        if: env.AUR_SSH_KEY != ''
+        run: |
+          sed -i "s/^pkgver=.*/pkgver=${GITHUB_REF_NAME#v}/; s/^pkgrel=.*/pkgrel=1/" packaging/aur/PKGBUILD
+
+      - name: Push to the AUR
+        if: env.AUR_SSH_KEY != ''
+        uses: KSXGitHub/github-actions-deploy-aur@v4.1.1
+        with:
+          pkgname: sonso-bin
+          pkgbuild: packaging/aur/PKGBUILD
+          assets: packaging/aur/sonso.desktop
+          updpkgsums: true
+          commit_username: BANAANGA
+          commit_email: 93873580+BANAANGA@users.noreply.github.com
+          ssh_private_key: ${{ env.AUR_SSH_KEY }}
+          commit_message: Update to ${{ github.ref_name }}
+

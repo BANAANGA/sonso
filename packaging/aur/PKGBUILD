@@ -1,0 +1,32 @@
+# Maintainer: BANAANGA <93873580+BANAANGA@users.noreply.github.com>
+pkgname=sonso-bin
+_name=sonso
+pkgver=0.11.0
+pkgrel=1
+pkgdesc='Alternative Sonos controller with Spotify search and several interfaces'
+arch=('x86_64')
+url='https://github.com/BANAANGA/sonso'
+license=('unknown')
+depends=('gtk3')
+provides=('sonso')
+conflicts=('sonso')
+options=('!strip')
+source=("$_name-$pkgver-linux-x64.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-linux-x64.tar.gz"
+        'sonso.desktop')
+noextract=("$_name-$pkgver-linux-x64.tar.gz")
+sha256sums=('7b6003f1b23bdc3eecb0093470163766a3481fc9305236040df6f663e08bcd7e'
+            'f3e11c6c6712df89dbd6ea983e5cc3ecfb470b7873fe6a56ab4fc8ae40848bd2')
+
+package() {
+  install -d "$pkgdir/opt/$_name"
+  bsdtar -xf "$srcdir/$_name-$pkgver-linux-x64.tar.gz" -C "$pkgdir/opt/$_name"
+  chmod 755 "$pkgdir/opt/$_name/sonso"
+
+  install -d "$pkgdir/usr/bin"
+  ln -s "/opt/$_name/sonso" "$pkgdir/usr/bin/sonso"
+
+  install -Dm644 "$srcdir/sonso.desktop" \
+    "$pkgdir/usr/share/applications/net.sonso.sonso.desktop"
+  install -Dm644 "$pkgdir/opt/$_name/data/sonso.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/sonso.png"
+}

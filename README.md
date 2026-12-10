@@ -195,6 +195,12 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
 This puts the app in `~/.local/share/sonso`, adds a `sonso` command in
 `~/.local/bin`, and adds Sonso to your app menu.
 
+#### Arch Linux package
+
+`packaging/aur/` holds the `sonso-bin` package. Build and install it from a
+checkout with `makepkg -si`; once it is on the AUR, `paru -S sonso-bin` (or
+Pamac) installs and updates it like any other package.
+
 #### Updating on Linux
 
 Close Sonso, then run the install command again:

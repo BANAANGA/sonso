@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sonso
+Comment=Control your Sonos speakers
+Exec=sonso
+Icon=sonso
+Categories=AudioVideo;Audio;Player;
+Terminal=false
+StartupWMClass=net.sonso.sonso
