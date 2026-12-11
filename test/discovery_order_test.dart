@@ -61,7 +61,7 @@ void main() {
       MaterialApp(
         home: ListenableBuilder(
           listenable: c,
-          builder: (_, _) => NoSpeakersView(controller: c),
+          builder: (_, _) => Scaffold(body: NoSpeakersView(controller: c)),
         ),
       ),
     );
