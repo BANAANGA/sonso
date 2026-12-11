@@ -50,6 +50,33 @@ void main() {
     expect(linkRate(a, a), isNull);
   });
 
+  test('uses the bridge when the real interfaces count nothing', () {
+    final t = DateTime(2026);
+    LinkSample at(int s, int rx, {int wifi = 0}) => LinkSample(
+      at: t.add(Duration(seconds: s)),
+      latencyMs: 3,
+      ifaces: [
+        IfaceStat('ath0', wifi, 0),
+        IfaceStat('br0', rx, 500),
+        const IfaceStat('eth0', 0, 0),
+      ],
+    );
+    final r = linkRate(at(0, 1000), at(2, 41000))!;
+    expect(r.rxKbps, closeTo(160, 0.1));
+    expect(r.medium, 'lan');
+    expect(linkRate(at(0, 1000), at(2, 1000))!.medium, 'idle');
+    // Never counted twice when both do count.
+    final both = linkRate(at(0, 0), at(2, 40000, wifi: 40000))!;
+    expect(both.rxKbps, closeTo(160, 0.1));
+    expect(both.medium, 'wifi');
+    // The counter wraps at 32 bits, and starts over after a restart.
+    expect(
+      linkRate(at(0, (1 << 32) - 10000), at(2, 30000))!.rxKbps,
+      closeTo(160, 0.1),
+    );
+    expect(linkRate(at(0, 900000), at(2, 10))!.rxKbps, 0);
+  });
+
   test('reads firmware and hardware', () {
     final z = parseZpInfo(
       '<ZPInfo><SoftwareVersion>86.12-83150</SoftwareVersion>'

@@ -12,7 +12,11 @@ class IfaceStat {
   final String name;
   final int rxBytes;
   final int txBytes;
-  bool get isWifi => name.startsWith('ath') || name.startsWith('wlan');
+  bool get isWifi =>
+      name.startsWith('ath') ||
+      name.startsWith('wlan') ||
+      name.startsWith('apcli') ||
+      RegExp(r'^ra\d').hasMatch(name);
   bool get isWired => name.startsWith('eth');
 }
 
@@ -62,31 +66,51 @@ class LinkRate {
   final double rxKbps;
   final double txKbps;
 
-  /// 'wired', 'wifi' or 'idle' (nothing moved to tell).
+  /// 'wired', 'wifi', 'idle' (nothing moved), or 'lan' when the speaker only
+  /// counts its traffic in total and doesn't tell which way it went.
   final String medium;
 }
 
 LinkRate? linkRate(LinkSample a, LinkSample b) {
   final secs = b.at.difference(a.at).inMilliseconds / 1000;
   if (secs <= 0) return null;
-  int sum(
-    LinkSample s,
-    bool Function(IfaceStat) f,
-    int Function(IfaceStat) v,
-  ) => s.ifaces.where(f).fold(0, (t, i) => t + v(i));
-  int delta(bool Function(IfaceStat) f, int Function(IfaceStat) v) =>
-      (sum(b, f, v) - sum(a, f, v)).clamp(0, 1 << 40);
-  final wifi = delta((i) => i.isWifi, (i) => i.rxBytes + i.txBytes);
-  final wired = delta((i) => i.isWired, (i) => i.rxBytes + i.txBytes);
-  // The bridge (br0) repeats both, so count the real interfaces.
-  final rx = delta((i) => i.isWifi || i.isWired, (i) => i.rxBytes);
-  final tx = delta((i) => i.isWifi || i.isWired, (i) => i.txBytes);
+  final before = {for (final i in a.ifaces) i.name: i};
+  // Counters are 32 bits: near the top they wrap around. A lower value
+  // otherwise means the speaker restarted.
+  int moved(int from, int to) => to >= from
+      ? to - from
+      : from > 1 << 31
+      ? to + (1 << 32) - from
+      : 0;
+  ({int rx, int tx}) delta(bool Function(IfaceStat) f) {
+    var rx = 0, tx = 0;
+    for (final i in b.ifaces.where(f)) {
+      final was = before[i.name];
+      if (was == null) continue;
+      rx += moved(was.rxBytes, i.rxBytes);
+      tx += moved(was.txBytes, i.txBytes);
+    }
+    return (rx: rx, tx: tx);
+  }
+
+  final wifi = delta((i) => i.isWifi);
+  final wired = delta((i) => i.isWired);
+  final wifiSum = wifi.rx + wifi.tx;
+  final wiredSum = wired.rx + wired.tx;
+  // The bridge (br0) repeats both, so count the real interfaces. Many
+  // speakers leave those at zero though, and only count on the bridge.
+  final real = wifiSum + wiredSum > 0;
+  final bridge = delta((i) => i.name == 'br0');
+  final rx = real ? wifi.rx + wired.rx : bridge.rx;
+  final tx = real ? wifi.tx + wired.tx : bridge.tx;
   return LinkRate(
     rxKbps: rx * 8 / 1000 / secs,
     txKbps: tx * 8 / 1000 / secs,
-    medium: wifi == 0 && wired == 0
-        ? 'idle'
-        : (wifi > wired ? 'wifi' : 'wired'),
+    medium: real
+        ? (wifiSum > wiredSum ? 'wifi' : 'wired')
+        : rx + tx > 0
+        ? 'lan'
+        : 'idle',
   );
 }
 

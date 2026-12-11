@@ -1,0 +1,1 @@
+Nerd theme: the bitrate works on speakers where it always showed 0

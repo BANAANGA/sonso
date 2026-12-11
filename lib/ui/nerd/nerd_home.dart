@@ -48,7 +48,10 @@ class NerdHome extends StatefulWidget {
 }
 
 class _Reading {
-  LinkSample? last;
+  /// The last half minute or so of readings. Speakers fetch music in bursts,
+  /// so only an average over a while says something about the bitrate.
+  final samples = <LinkSample>[];
+  LinkSample? get last => samples.lastOrNull;
   LinkRate? rate;
   ZpInfo? zp;
   SpeakerInfo? info;
@@ -134,11 +137,12 @@ class _NerdHomeState extends State<NerdHome> {
       return;
     }
     final prev = r.last;
-    r.last = sample;
+    r.samples.add(sample);
+    if (r.samples.length > 11) r.samples.removeAt(0);
     r.latencyMs = sample.latencyMs;
     if (prev != null) {
-      r.rate = linkRate(prev, sample);
-      r.rxHistory.add(r.rate?.rxKbps ?? 0);
+      r.rate = linkRate(r.samples.first, sample);
+      r.rxHistory.add(linkRate(prev, sample)?.rxKbps ?? 0);
       if (r.rxHistory.length > 24) r.rxHistory.removeAt(0);
     }
   }
@@ -425,7 +429,7 @@ class _Panel extends StatelessWidget {
     final medium = r?.rate?.medium;
     final link = r?.last == null
         ? 'no answer'
-        : '${medium == null || medium == 'idle' ? 'idle' : medium}'
+        : '${medium == 'lan' ? r!.info?.connection ?? 'active' : medium ?? 'idle'}'
               '  lan ${r!.latencyMs ?? '--'} ms';
     return GestureDetector(
       onTap: onSelect,
@@ -493,7 +497,7 @@ class _Panel extends StatelessWidget {
                   row(
                     'rx',
                     '${_kbps(r?.rate?.rxKbps)}'
-                        '${playing ? '  (≈ stream bitrate)' : ''}'
+                        '${playing && t?.kind == TrackKind.music ? '  (≈ stream bitrate)' : ''}'
                         '  ${spark(r?.rxHistory ?? const [])}',
                   ),
                   row('tx', _kbps(r?.rate?.txKbps)),
