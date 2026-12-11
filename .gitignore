@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Build leftovers of the Arch package
+packaging/aur/*.tar.gz
+packaging/aur/src/
+packaging/aur/pkg/

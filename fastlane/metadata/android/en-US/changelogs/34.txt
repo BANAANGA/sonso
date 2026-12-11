@@ -1,0 +1,1 @@
+Windows app, internet radio, Sonos playlists and music library, say a message, basic Bluesound and Yamaha MusicCast support, Winamp theme, group all, mute, equal volume and the phone's volume buttons.

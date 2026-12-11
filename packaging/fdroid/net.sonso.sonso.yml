@@ -1,6 +1,6 @@
-# The F-Droid build recipe, to be submitted as a merge request to
-# https://gitlab.com/fdroid/fdroiddata (metadata/net.sonso.sonso.yml).
-# Texts, icon and screenshots come from fastlane/metadata in this repo.
+AntiFeatures:
+  NonFreeNet:
+    en-US: Controls Sonos speakers and can use the Spotify service, both proprietary.
 Categories:
   - Multimedia
 License: MIT
@@ -9,23 +9,20 @@ WebSite: https://github.com/BANAANGA/sonso
 SourceCode: https://github.com/BANAANGA/sonso
 IssueTracker: https://github.com/BANAANGA/sonso/issues
 
-AntiFeatures:
-  NonFreeNet:
-    en-US: Controls Sonos speakers and can use the Spotify service, both
-      proprietary.
-
 AutoName: Sonso
 
 RepoType: git
 Repo: https://github.com/BANAANGA/sonso
 
 Builds:
-  - versionName: 0.19.2
-    versionCode: 33
-    commit: v0.19.2
+  - versionName: 0.19.3
+    versionCode: 34
+    commit: v0.19.3
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.50.2
+    scanignore:
+      - .pub-cache
     prebuild:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
@@ -37,5 +34,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 0.19.2
-CurrentVersionCode: 33
+CurrentVersion: 0.19.3
+CurrentVersionCode: 34
