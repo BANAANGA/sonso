@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import 'discovery.dart';
 import 'models.dart';
+import 'library.dart';
 import 'music.dart';
+import 'radio.dart';
+import 'speech.dart';
 import 'sonos_api.dart';
 
 /// App-wide Sonos state: finds speakers, polls their state, and sends commands.
@@ -499,6 +502,40 @@ class SonosController extends ChangeNotifier {
       shuffle: shuffle,
     ),
   );
+
+  /// Plays a playlist, album or song from the speakers' library.
+  Future<bool> playLibraryItem(
+    SonosGroup g,
+    LibraryItem item, {
+    bool shuffle = false,
+  }) => _playMusic(
+    g,
+    () => SonosMusic.playLibraryItem(
+      g.coordinator.ip,
+      g.coordinatorUuid,
+      item,
+      shuffle: shuffle,
+    ),
+  );
+
+  /// Plays an internet radio station.
+  Future<bool> playRadio(SonosGroup g, RadioStation station) =>
+      _playMusic(g, () => SonosRadio.play(g.coordinator.ip, station));
+
+  /// Speaks [text] on [g], then resumes what was playing. Returns an error
+  /// message, or null when it worked.
+  Future<String?> say(SonosGroup g, String text, {String lang = 'en'}) async {
+    try {
+      await const SpeechAnnouncer().announce(
+        g.coordinator.ip,
+        text,
+        lang: lang,
+      );
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
 
   /// The queue of [g]; empty on failure.
   Future<List<TrackInfo>> loadQueue(SonosGroup g) async {

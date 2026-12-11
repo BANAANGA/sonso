@@ -5,6 +5,7 @@ import '../sonos/sonos_controller.dart';
 import '../spotify/spotify_api.dart';
 import '../spotify/spotify_auth.dart';
 import 'music_page.dart';
+import 'more_sources.dart';
 import 'music_widgets.dart';
 
 /// Spotify API client plus the user's library, kept in step with the login.
@@ -32,7 +33,17 @@ class SpotifySession {
   }
 }
 
-enum MusicSource { favorites, playlists, albums, search, link }
+enum MusicSource {
+  favorites,
+  playlists,
+  albums,
+  search,
+  link,
+  radio,
+  sonosPlaylists,
+  library,
+  say,
+}
 
 extension on MusicSource {
   String get label => switch (this) {
@@ -41,6 +52,10 @@ extension on MusicSource {
     MusicSource.albums => 'Spotify albums',
     MusicSource.search => 'Search Spotify',
     MusicSource.link => 'Play a Spotify link',
+    MusicSource.radio => 'Internet radio',
+    MusicSource.say => 'Say a message',
+    MusicSource.sonosPlaylists => 'Sonos playlists',
+    MusicSource.library => 'Music library',
   };
   IconData get icon => switch (this) {
     MusicSource.favorites => Icons.star_outline,
@@ -48,6 +63,10 @@ extension on MusicSource {
     MusicSource.albums => Icons.album_outlined,
     MusicSource.search => Icons.search,
     MusicSource.link => Icons.link,
+    MusicSource.radio => Icons.radio,
+    MusicSource.say => Icons.record_voice_over,
+    MusicSource.sonosPlaylists => Icons.playlist_play,
+    MusicSource.library => Icons.library_music_outlined,
   };
 }
 
@@ -101,6 +120,10 @@ class _MusicSourcesState extends State<MusicSources> {
             if (switch (s) {
               MusicSource.favorites => widget.controller.showFavorites,
               MusicSource.link => widget.controller.showLinkPaste,
+              MusicSource.radio ||
+              MusicSource.say ||
+              MusicSource.sonosPlaylists ||
+              MusicSource.library => true,
               _ => widget.session != null,
             })
               ListTile(
@@ -153,6 +176,21 @@ class _MusicSourcesState extends State<MusicSources> {
         group: widget.group,
         popOnSuccess: false,
       );
+    }
+    switch (s) {
+      case MusicSource.say:
+        return SpeakView(controller: c, group: widget.group);
+      case MusicSource.radio:
+        return RadioSearchView(controller: c, group: widget.group);
+      case MusicSource.sonosPlaylists:
+        return LibraryBrowser(
+          controller: c,
+          group: widget.group,
+          rootId: 'SQ:',
+        );
+      case MusicSource.library:
+        return LibraryBrowser(controller: c, group: widget.group, rootId: 'A:');
+      default:
     }
     if (session == null) return const SizedBox.shrink();
     if (s == MusicSource.link) {

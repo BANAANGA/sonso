@@ -4,6 +4,7 @@ import '../sonos/models.dart';
 import '../sonos/sonos_controller.dart';
 import '../spotify/spotify_api.dart';
 import '../spotify/spotify_auth.dart';
+import 'more_sources.dart';
 import 'music_widgets.dart';
 
 /// Pick something to play on [group]: Sonos Favorites or Spotify (search,
@@ -34,28 +35,47 @@ class MusicPage extends StatelessWidget {
             api: spotifyApi,
           );
     final title = Text('Play on ${group.label}');
-    if (!controller.showFavorites) {
-      return Scaffold(
-        appBar: AppBar(title: title),
-        body: spotifyView,
-      );
-    }
+    final fav = controller.showFavorites;
     return DefaultTabController(
-      length: 2,
+      length: fav ? 6 : 5,
       child: Scaffold(
         appBar: AppBar(
           title: title,
-          bottom: const TabBar(
+          bottom: TabBar(
+            isScrollable: true,
             tabs: [
-              Tab(icon: Icon(Icons.star_outline), text: 'Sonos Favorites'),
-              Tab(icon: Icon(Icons.queue_music), text: 'Spotify'),
+              if (fav)
+                const Tab(
+                  icon: Icon(Icons.star_outline),
+                  text: 'Sonos Favorites',
+                ),
+              const Tab(icon: Icon(Icons.queue_music), text: 'Spotify'),
+              const Tab(icon: Icon(Icons.radio), text: 'Radio'),
+              const Tab(icon: Icon(Icons.playlist_play), text: 'Playlists'),
+              const Tab(
+                icon: Icon(Icons.library_music_outlined),
+                text: 'Library',
+              ),
+              const Tab(icon: Icon(Icons.record_voice_over), text: 'Say'),
             ],
           ),
         ),
         body: TabBarView(
           children: [
-            FavoritesList(controller: controller, group: () => group),
+            if (fav) FavoritesList(controller: controller, group: () => group),
             spotifyView,
+            RadioSearchView(controller: controller, group: () => group),
+            LibraryBrowser(
+              controller: controller,
+              group: () => group,
+              rootId: 'SQ:',
+            ),
+            LibraryBrowser(
+              controller: controller,
+              group: () => group,
+              rootId: 'A:',
+            ),
+            SpeakView(controller: controller, group: () => group),
           ],
         ),
       ),

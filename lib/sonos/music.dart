@@ -1,5 +1,6 @@
 import 'package:xml/xml.dart';
 
+import 'library.dart';
 import 'models.dart';
 import 'soap.dart';
 
@@ -244,6 +245,17 @@ class SonosMusic {
     }
     throw last ?? SoapException('AddURIToQueue', 0, '');
   }
+
+  // ---------------- Library ----------------
+
+  /// Replaces the queue with a playlist, album, artist or song from the
+  /// speakers' library and plays it.
+  static Future<void> playLibraryItem(
+    String ip,
+    String uuid,
+    LibraryItem item, {
+    bool shuffle = false,
+  }) => _replaceQueueAndPlay(ip, uuid, item.uri!, item.didl, shuffle: shuffle);
 
   // ---------------- Queue ----------------
 

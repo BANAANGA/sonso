@@ -8,6 +8,7 @@ import '../../spotify/spotify_api.dart';
 import '../../spotify/spotify_auth.dart';
 import '../home_page.dart';
 import '../music_page.dart';
+import '../more_sources.dart';
 import '../music_widgets.dart';
 import '../settings_page.dart';
 import 'player.dart';
@@ -695,7 +696,15 @@ class _SearchTab extends StatelessWidget {
 
 // ---------------- Library ----------------
 
-enum _Shelf { playlists, albums, favorites }
+enum _Shelf {
+  playlists,
+  albums,
+  favorites,
+  radio,
+  sonosPlaylists,
+  library,
+  say,
+}
 
 class _LibraryTab extends StatefulWidget {
   const _LibraryTab({
@@ -774,6 +783,10 @@ class _LibraryTabState extends State<_LibraryTab> {
                     (_Shelf.albums, 'Albums'),
                     if (widget.controller.showFavorites)
                       (_Shelf.favorites, 'Sonos Favorites'),
+                    (_Shelf.radio, 'Radio'),
+                    (_Shelf.sonosPlaylists, 'Sonos playlists'),
+                    (_Shelf.library, 'Music library'),
+                    (_Shelf.say, 'Say'),
                   ])
                     ChoiceChip(
                       label: Text(label),
@@ -786,6 +799,26 @@ class _LibraryTabState extends State<_LibraryTab> {
             ),
             Expanded(
               child: switch (_shelf) {
+                _Shelf.say => SpeakView(
+                  controller: widget.controller,
+                  group: widget.group,
+                ),
+                _Shelf.radio => RadioSearchView(
+                  controller: widget.controller,
+                  group: widget.group,
+                ),
+                _Shelf.sonosPlaylists => LibraryBrowser(
+                  key: const ValueKey('sq'),
+                  controller: widget.controller,
+                  group: widget.group,
+                  rootId: 'SQ:',
+                ),
+                _Shelf.library => LibraryBrowser(
+                  key: const ValueKey('lib'),
+                  controller: widget.controller,
+                  group: widget.group,
+                  rootId: 'A:',
+                ),
                 _Shelf.favorites => FavoritesList(
                   controller: widget.controller,
                   group: widget.group,

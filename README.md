@@ -129,6 +129,12 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
   search, and optionally your Sonos Favorites (Settings → Show Sonos Favorites).
   Shared Spotify links play without logging in; pasting one is an option too
   (Settings → Show "paste a Spotify link").
+- **More sources**: internet radio (TuneIn search), your Sonos playlists, and
+  the music library Sonos has indexed (for example a NAS folder). Streaming
+  services other than Spotify play from **Sonos Favorites** (add them in the
+  Sonos app, then turn on Settings → Show Sonos Favorites).
+- **Say a message**: type text and the speakers read it out, then go back to
+  what they were playing. The text is sent to Google Translate for the voice.
 - **Speaker info**: model, firmware, connection type, Wi-Fi channel and the
   signal between your Sonos devices, including hidden ones such as subs and
   surrounds.
