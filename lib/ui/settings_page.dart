@@ -404,15 +404,29 @@ class _SpotifySettingsState extends State<_SpotifySettings> {
     await widget.spotify.setClientId(v);
     if (v == null || v.isEmpty) _clientId.clear();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          v == null || v.isEmpty
-              ? 'Spotify app removed'
-              : 'Saved. Connect Spotify again from the Music screen.',
-        ),
+    if (v == null || v.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Spotify app removed')));
+      return;
+    }
+    final connect = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Client ID saved'),
+        content: const Text('Connect to Spotify now?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Connect'),
+          ),
+        ],
       ),
     );
+    if (connect == true) await widget.spotify.login();
   }
 
   void _copy(String text) {
