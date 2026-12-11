@@ -27,6 +27,7 @@ import 'package:sonso/ui/s2/s2_home.dart';
 import 'package:sonso/ui/settings_page.dart';
 import 'package:sonso/sonos/diagnostics.dart';
 import 'package:sonso/ui/nerd/nerd_home.dart';
+import 'package:sonso/ui/winamp/winamp_home.dart';
 import 'package:sonso/ui/orbit/orbit_home.dart';
 import 'package:sonso/ui/sonsify/sonsify_home.dart';
 import 'package:sonso/ui/speakers_info_page.dart';
@@ -400,6 +401,23 @@ void main() {
       then: () async {
         for (var i = 0; i < 12; i++) {
           await t.pump(const Duration(milliseconds: 120));
+        }
+      },
+    );
+  });
+
+  testWidgets('Winamp home', (t) async {
+    final c = demoController();
+    await _shoot(
+      t,
+      'winamp-home',
+      AppThemeId.winamp,
+      Brightness.dark,
+      WinampHome(controller: c, settings: AppSettings()),
+      animated: true,
+      then: () async {
+        for (var i = 0; i < 6; i++) {
+          await t.pump(const Duration(milliseconds: 150));
         }
       },
     );

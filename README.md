@@ -209,6 +209,14 @@ to 1.1.1.1 and times it; nothing is sent.
   <img src="docs/screenshots/nerd-home.png" width="200" alt="Nerd home">
 </p>
 
+**Winamp**: small metal windows with a green LED display, a spectrum, round
+transport buttons, a room list and a playlist editor. The spectrum is
+decoration; it moves while music plays.
+
+<p>
+  <img src="docs/screenshots/winamp-home.png" width="200" alt="Winamp home">
+</p>
+
 The screenshots show made-up demo rooms and tracks.
 
 ## About Spotify

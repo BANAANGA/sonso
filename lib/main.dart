@@ -13,6 +13,7 @@ import 'ui/home_page.dart';
 import 'ui/modern/modern_home.dart';
 import 'ui/s2/s2_home.dart';
 import 'ui/nerd/nerd_home.dart';
+import 'ui/winamp/winamp_home.dart';
 import 'ui/orbit/orbit_home.dart';
 import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
@@ -130,6 +131,11 @@ class _SonsoAppState extends State<SonsoApp> {
           // Every theme but the default brings its own interface.
           home: switch (id) {
             AppThemeId.spotify => SonsifyHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.winamp => WinampHome(
               controller: controller,
               spotify: spotify,
               settings: settings,
