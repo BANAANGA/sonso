@@ -25,7 +25,7 @@ Every option below keeps itself up to date or tells you how.
 | **Arch, CachyOS, Manjaro** | [pacman repository](#arch-linux-pacman) | `pacman -Syu` |
 | **Debian, Ubuntu, Mint** | [`.deb`](https://github.com/BANAANGA/sonso/releases/latest) | download the new one |
 | **Fedora, openSUSE** | [`.rpm`](https://github.com/BANAANGA/sonso/releases/latest) | download the new one |
-| **Any Linux** | [`.AppImage`](https://github.com/BANAANGA/sonso/releases/latest) or the [install script](#any-linux-install-script) | run it again |
+| **Any Linux** | [`.AppImage`](https://github.com/BANAANGA/sonso/releases/latest) or the [install script](#any-linux-install-script) | install script: Sonso updates itself |
 
 ### Android
 
@@ -109,7 +109,9 @@ command and an app menu entry:
 curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash
 ```
 
-Run the same command again to update. To remove it:
+Sonso also updates itself: it checks when it starts, and **Settings → Check for
+updates** does it on request. Your settings (such as the Spotify Client ID)
+stay. You can also run the same command again to update. To remove it:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash -s -- --uninstall

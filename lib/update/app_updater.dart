@@ -13,8 +13,39 @@ class AppUpdate {
 }
 
 /// The release file that updates this platform's app.
-String get updateAssetSuffix =>
-    Platform.isWindows ? '-windows-setup.exe' : '-macos.zip';
+String get updateAssetSuffix => Platform.isWindows
+    ? '-windows-setup.exe'
+    : Platform.isLinux
+    ? '-linux-x64.tar.gz'
+    : '-macos.zip';
+
+/// The folder Sonso runs from when it was installed from the Linux tarball or
+/// the install script (a folder with `sonso`, `lib` and `data`) and the user
+/// may write to it. Null for package installs (pacman, deb, rpm, AppImage).
+String? linuxInstallDir() {
+  if (!Platform.isLinux || Platform.environment.containsKey('APPIMAGE')) {
+    return null;
+  }
+  final dir = File(Platform.resolvedExecutable).parent;
+  if (!Directory('${dir.path}/lib').existsSync() ||
+      !Directory('${dir.path}/data').existsSync()) {
+    return null;
+  }
+  if (dir.path.startsWith('/usr') || dir.path.startsWith('/opt')) return null;
+  try {
+    final probe = File('${dir.path}/.write-test')..writeAsStringSync('');
+    probe.deleteSync();
+    return dir.path;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether this install can update itself from inside the app.
+bool get canSelfUpdate =>
+    Platform.isWindows ||
+    (Platform.isMacOS && runningBundle() != null) ||
+    linuxInstallDir() != null;
 
 /// True when [latest] ("0.11.0" or "v0.11.0") is newer than [current].
 bool isNewerVersion(String latest, String current) {
@@ -120,6 +151,30 @@ Future<void> installUpdate(
       '/SUPPRESSMSGBOXES',
       '/CLOSEAPPLICATIONS',
       '/NORESTART',
+    ], mode: ProcessStartMode.detached);
+    exit(0);
+  }
+
+  if (Platform.isLinux) {
+    final app = linuxInstallDir();
+    if (app == null) throw 'This install is updated by your package manager.';
+    final tar = File('${dir.path}/update.tar.gz');
+    await _download(update.url, tar, onProgress);
+    final out = Directory('${dir.path}/out')..createSync();
+    final r = await Process.run('tar', ['-xzf', tar.path, '-C', out.path]);
+    if (r.exitCode != 0 || !File('${out.path}/sonso').existsSync()) {
+      throw 'Could not unpack the update.';
+    }
+    // Only the program files are replaced; settings live elsewhere in the
+    // same folder and stay.
+    await Process.start('/bin/sh', [
+      '-c',
+      'while kill -0 $pid 2>/dev/null; do sleep 0.2; done; '
+          'rm -rf "\$1/lib" "\$1/data" "\$1/sonso" && cp -a "\$2/." "\$1/"; '
+          'nohup "\$1/sonso" >/dev/null 2>&1 &',
+      'sh',
+      app,
+      out.path,
     ], mode: ProcessStartMode.detached);
     exit(0);
   }

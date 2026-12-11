@@ -8,6 +8,8 @@ import '../spotify/spotify_auth.dart';
 import 'app_version.dart';
 import 'compat_report_page.dart';
 import 'themes.dart';
+import '../update/app_updater.dart';
+import '../update/update_flow.dart';
 
 const _desktopRedirect = 'http://127.0.0.1:43821/callback';
 const _mobileRedirect = 'sonso://callback';
@@ -105,6 +107,17 @@ class SettingsPage extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => CompatReportPage(controller: controller!),
                   ),
+                ),
+              ),
+            if (canSelfUpdate)
+              ListTile(
+                leading: const Icon(Icons.system_update_alt),
+                title: const Text('Check for updates'),
+                subtitle: const Text('Download and install a newer Sonso'),
+                onTap: () => runUpdateCheck(
+                  () => context,
+                  ScaffoldMessenger.maybeOf(context),
+                  manual: true,
                 ),
               ),
             const ListTile(

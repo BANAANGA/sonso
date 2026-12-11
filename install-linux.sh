@@ -9,7 +9,8 @@ BIN="$HOME/.local/bin/sonso"
 DESKTOP="$HOME/.local/share/applications/sonso.desktop"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
-  rm -rf "$APP_DIR" "$BIN" "$DESKTOP"
+  rm -rf "$APP_DIR/lib" "$APP_DIR/data" "$APP_DIR/sonso" "$BIN" "$DESKTOP"
+  rmdir "$APP_DIR" 2>/dev/null || echo "Your Sonso settings were kept in $APP_DIR."
   echo "Sonso removed."
   exit 0
 fi
@@ -33,7 +34,9 @@ trap 'rm -rf "$tmp"' EXIT
 echo "Downloading $(basename "$url")…"
 curl -fL --progress-bar -o "$tmp/sonso.tar.gz" "$url"
 
-rm -rf "$APP_DIR"
+# Replace only the program files: your settings (such as the Spotify Client
+# ID) are saved in this same folder and must survive an update.
+rm -rf "$APP_DIR/lib" "$APP_DIR/data" "$APP_DIR/sonso"
 mkdir -p "$APP_DIR" "$(dirname "$BIN")" "$(dirname "$DESKTOP")"
 tar -xzf "$tmp/sonso.tar.gz" -C "$APP_DIR"
 ln -sf "$APP_DIR/sonso" "$BIN"
