@@ -142,6 +142,15 @@ class SettingsPage extends StatelessWidget {
               subtitle: AppVersionText(),
             ),
             ListTile(
+              leading: const Icon(Icons.public),
+              title: const Text('Website'),
+              subtitle: const Text('sonso.app'),
+              onTap: () => launchUrl(
+                Uri.parse('https://sonso.app'),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+            ListTile(
               leading: const Icon(Icons.code),
               title: const Text('Sonso on GitHub'),
               subtitle: const Text('github.com/BANAANGA/sonso'),
