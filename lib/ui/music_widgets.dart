@@ -80,6 +80,7 @@ class CoverArt extends StatelessWidget {
 IconData spotifyIcon(String type) => switch (type) {
   'album' => Icons.album,
   'track' => Icons.music_note,
+  'artist' => Icons.person,
   _ => Icons.queue_music,
 };
 
@@ -314,7 +315,8 @@ class SpotifyConnectPrompt extends StatelessWidget {
   }
 }
 
-/// Search field plus results (songs, albums, playlists) that play on [group].
+/// Search field plus results. Songs, albums and playlists play on [group];
+/// an artist opens a page with their music.
 class SpotifySearchView extends StatefulWidget {
   const SpotifySearchView({
     super.key,
@@ -342,6 +344,39 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
   bool _searching = false;
   String? _error;
 
+  /// The artist whose page is open, and their music once loaded.
+  SpotifyItem? _artist;
+  List<SpotifyItem>? _artistMusic;
+  bool _allArtists = false;
+
+  /// Artists shown before "More artists", so the songs stay in sight.
+  static const _fewArtists = 3;
+
+  Future<void> _openArtist(SpotifyItem artist) async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _artist = artist;
+      _artistMusic = null;
+      _error = null;
+    });
+    try {
+      final music = await widget.api.artistMusic(artist);
+      if (mounted && _artist == artist) setState(() => _artistMusic = music);
+    } catch (e) {
+      if (mounted && _artist == artist) {
+        setState(() {
+          _artistMusic = const [];
+          _error = 'Could not open ${artist.name}: $e';
+        });
+      }
+    }
+  }
+
+  void _closeArtist() => setState(() {
+    _artist = _artistMusic = null;
+    _error = null;
+  });
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -359,6 +394,8 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
     _debounce?.cancel();
     final query = q.trim();
     final seq = ++_seq;
+    _artist = _artistMusic = null;
+    _allArtists = false;
     if (query.isEmpty) {
       setState(() {
         _results = null;
@@ -386,13 +423,20 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final results = _results;
+    final artist = _artist;
+    final found = artist == null ? _results : _artistMusic;
+    final artists = [...?found?.where((i) => i.ref.type == 'artist')];
+    final hidden = _allArtists ? 0 : artists.length - _fewArtists;
+    final results = hidden <= 0
+        ? found
+        : [...artists.take(_fewArtists), ...found!.skip(artists.length)];
     String section(String type) => switch (type) {
+      'artist' => 'Artists',
       'track' => 'Songs',
-      'album' => 'Albums',
+      'album' => artist == null ? 'Albums' : 'Albums and singles',
       _ => 'Playlists',
     };
-    return Column(
+    final view = Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -402,7 +446,7 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
-              hintText: 'Search songs, albums and playlists',
+              hintText: 'Search songs, artists, albums and playlists',
               isDense: true,
               border: const OutlineInputBorder(),
               suffixIcon: _text.text.isEmpty
@@ -421,6 +465,13 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
           ),
         ),
         if (_searching) const LinearProgressIndicator(minHeight: 2),
+        if (artist != null)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.arrow_back),
+            title: Text(artist.name, style: theme.textTheme.titleMedium),
+            onTap: _closeArtist,
+          ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.all(12),
@@ -430,7 +481,9 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
             ),
           ),
         Expanded(
-          child: results == null
+          child: results == null && artist != null
+              ? const Center(child: CircularProgressIndicator())
+              : results == null
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
@@ -441,8 +494,10 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
                   ),
                 )
               : results.isEmpty
-              ? const Center(child: Text('No results'))
+              ? Center(child: Text(_error == null ? 'No results' : ''))
               : ListView(
+                  // Coming back from an artist keeps the place in the list.
+                  key: PageStorageKey('spotify:$_seq:${artist?.ref.id}'),
                   children: [
                     for (final (i, item) in results.indexed) ...[
                       if (i == 0 || results[i - 1].ref.type != item.ref.type)
@@ -455,17 +510,48 @@ class _SpotifySearchViewState extends State<SpotifySearchView> {
                             ),
                           ),
                         ),
-                      SpotifyItemTile(
-                        controller: widget.controller,
-                        group: widget.group,
-                        item: item,
-                        popOnSuccess: widget.popOnSuccess,
-                      ),
+                      if (item.ref.type == 'artist')
+                        ListTile(
+                          leading: CoverArt(
+                            url: item.imageUrl,
+                            icon: spotifyIcon('artist'),
+                            radius: 24,
+                          ),
+                          title: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _openArtist(item),
+                        )
+                      else
+                        SpotifyItemTile(
+                          controller: widget.controller,
+                          group: widget.group,
+                          item: item,
+                          popOnSuccess: widget.popOnSuccess,
+                        ),
+                      if (hidden > 0 && i == _fewArtists - 1)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            onPressed: () => setState(() => _allArtists = true),
+                            child: Text('$hidden more artists'),
+                          ),
+                        ),
                     ],
                   ],
                 ),
         ),
       ],
+    );
+    return PopScope(
+      canPop: artist == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeArtist();
+      },
+      child: view,
     );
   }
 }

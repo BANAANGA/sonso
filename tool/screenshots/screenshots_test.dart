@@ -780,6 +780,7 @@ class _DemoSpotifyApi extends SpotifyApi {
 
   @override
   Future<List<SpotifyItem>> search(String query) async => [
+    _i('artist', 'Golden Example', 'Artist', 4),
     _i('track', 'Golden Hour Drive', 'The Example Band · Sunsets', 1),
     _i('track', 'Golden Days', 'Placeholder Trio · Mornings', 5),
     _i('track', 'Gold Rush', 'Sample Street · Demo Tape', 6),

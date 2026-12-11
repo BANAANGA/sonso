@@ -134,7 +134,8 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
 - **Sound**: bass, treble and loudness; for soundbars TV audio, night mode,
   speech enhancement and lip-sync delay; sub on/off and level.
 - **Music**: your Spotify playlists and albums (last played first), Spotify
-  search, and optionally your Sonos Favorites (Settings → Show Sonos Favorites).
+  search (songs, artists, albums and playlists; open an artist to see their
+  songs and albums), and optionally your Sonos Favorites (Settings → Show Sonos Favorites).
   Shared Spotify links play without logging in; pasting one is an option too
   (Settings → Show "paste a Spotify link").
 - **More sources**: internet radio (TuneIn search), your Sonos playlists, and

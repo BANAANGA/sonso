@@ -6,6 +6,7 @@ import 'package:sonso/sonos/sonos_controller.dart';
 import 'package:sonso/spotify/spotify_api.dart';
 import 'package:sonso/spotify/spotify_auth.dart';
 import 'package:sonso/ui/music_page.dart';
+import 'package:sonso/ui/music_widgets.dart';
 
 void main() {
   recentTests();
@@ -135,6 +136,12 @@ void main() {
 
   test('parses Spotify search results in order, skipping nulls', () {
     final items = parseSearch({
+      'artists': {
+        'items': [
+          null,
+          {'id': 'r1', 'name': 'The Example Band'},
+        ],
+      },
       'tracks': {
         'items': [
           {
@@ -176,10 +183,92 @@ void main() {
         ],
       },
     });
-    expect(items.map((i) => i.ref.type), ['track', 'album', 'playlist']);
+    expect(items.map((i) => i.ref.type), [
+      'artist',
+      'track',
+      'album',
+      'playlist',
+    ]);
+    expect(items.removeAt(0).name, 'The Example Band');
     expect(items[0].subtitle, 'The Example Band · Sunsets');
     expect(items[0].imageUrl, 'small');
     expect(items[2].subtitle, 'someone · 20 songs');
+  });
+
+  test("an artist's songs leave out artists with a similar name", () {
+    Map<String, dynamic> track(String name, String artist) => {
+      'id': name,
+      'name': name,
+      'artists': [
+        {'id': artist, 'name': artist},
+        {'id': 'guest', 'name': 'Guest'},
+      ],
+    };
+    final songs = songsBy({
+      'tracks': {
+        'items': [track('One', 'r1'), null, track('Two', 'r2')],
+      },
+    }, 'r1');
+    expect(songs.map((s) => s.name), ['One']);
+    final album = SpotifyItem.fromArtistAlbum({
+      'id': 'a',
+      'name': 'LP',
+      'album_type': 'single',
+      'release_date': '1999-04-01',
+    })!;
+    expect(album.subtitle, '1999 · Single');
+  });
+
+  testWidgets('Spotify search opens an artist and plays from there', (
+    tester,
+  ) async {
+    final c = _PlayRecorder();
+    addTearDown(c.dispose);
+    final auth = _LoggedInAuth();
+    addTearDown(auth.dispose);
+    const group = [SonosSpeaker(uuid: 'A', name: 'Living', ip: '10.0.0.1')];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SpotifySearchView(
+            controller: c,
+            group: () =>
+                SonosGroup(id: 'g', coordinatorUuid: 'A', members: group),
+            api: _ArtistApi(auth),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'band');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Artists'), findsOneWidget);
+    expect(find.text('Band 2'), findsOneWidget);
+    expect(find.text('Band 3'), findsNothing);
+    expect(find.text('Songs'), findsOneWidget);
+    await tester.tap(find.text('2 more artists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Band 3'));
+    await tester.pumpAndSettle();
+    expect(c.played, isEmpty); // opening is not playing
+    expect(find.text('Albums and singles'), findsOneWidget);
+    await tester.tap(find.text('Hit by Band 3'));
+    await tester.pumpAndSettle();
+    expect(c.played, ['spotify:track:hit']);
+    // The system's back button closes the artist, not the app.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Band 4'), findsOneWidget);
+    expect(find.text('Hit by Band 3'), findsNothing);
+    // A new search leaves the artist page as well.
+    await tester.tap(find.text('Band 4'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'bands');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Artists'), findsOneWidget);
+    expect(find.text('2 more artists'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Spotify search shows songs, albums and playlists', (
@@ -211,7 +300,10 @@ void main() {
     expect(find.text('Search Spotify for anything to play'), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Search songs, albums and playlists'),
+      find.widgetWithText(
+        TextField,
+        'Search songs, artists, albums and playlists',
+      ),
       'golden',
     );
     await tester.pump(const Duration(milliseconds: 500));
@@ -229,6 +321,46 @@ void main() {
 class _LoggedInAuth extends SpotifyAuth {
   @override
   bool get loggedIn => true;
+}
+
+class _PlayRecorder extends SonosController {
+  final played = <String>[];
+  @override
+  Future<bool> playSpotify(
+    SonosGroup g,
+    SpotifyRef ref, {
+    bool shuffle = false,
+  }) async {
+    played.add(ref.spotifyUri);
+    return true;
+  }
+}
+
+class _ArtistApi extends _FakeApi {
+  _ArtistApi(super.auth);
+  @override
+  Future<List<SpotifyItem>> search(String query) async => [
+    for (var i = 0; i < 5; i++)
+      SpotifyItem(
+        ref: SpotifyRef(type: 'artist', id: 'r$i', title: 'Band $i'),
+        name: 'Band $i',
+        subtitle: 'Artist',
+      ),
+    ...await super.search(query),
+  ];
+  @override
+  Future<List<SpotifyItem>> artistMusic(SpotifyItem artist) async => [
+    SpotifyItem(
+      ref: const SpotifyRef(type: 'track', id: 'hit', title: 'Hit'),
+      name: 'Hit by ${artist.name}',
+      subtitle: '',
+    ),
+    const SpotifyItem(
+      ref: SpotifyRef(type: 'album', id: 'lp', title: 'LP'),
+      name: 'LP',
+      subtitle: '1999 · Album',
+    ),
+  ];
 }
 
 class _FakeApi extends SpotifyApi {

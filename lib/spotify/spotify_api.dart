@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import '../sonos/music.dart';
 import 'spotify_auth.dart';
 
-/// A playlist or album in the user's Spotify library.
+/// A playlist, album, song or artist on Spotify.
 class SpotifyItem {
   const SpotifyItem({
     required this.ref,
@@ -65,6 +65,35 @@ class SpotifyItem {
     );
   }
 
+  /// An artist can't be played, only opened (see [SpotifyApi.artistMusic]).
+  static SpotifyItem? fromArtist(Map<String, dynamic> a) {
+    final id = a['id'] as String?;
+    final name = a['name'] as String?;
+    if (id == null || name == null) return null;
+    return SpotifyItem(
+      ref: SpotifyRef(type: 'artist', id: id, title: name),
+      name: name,
+      subtitle: 'Artist',
+      imageUrl: _image(a['images']),
+    );
+  }
+
+  /// An album on its artist's page: the year says more than the artist.
+  static SpotifyItem? fromArtistAlbum(Map<String, dynamic> a) {
+    final item = fromAlbum(a);
+    if (item == null) return null;
+    final date = a['release_date'] as String? ?? '';
+    return SpotifyItem(
+      ref: item.ref,
+      name: item.name,
+      subtitle: [
+        if (date.length >= 4) date.substring(0, 4),
+        a['album_type'] == 'single' ? 'Single' : 'Album',
+      ].join(' · '),
+      imageUrl: item.imageUrl,
+    );
+  }
+
   static SpotifyItem? fromAlbum(Map<String, dynamic> a) {
     final id = a['id'] as String?;
     if (id == null) return null;
@@ -81,7 +110,7 @@ class SpotifyItem {
   }
 }
 
-/// Turns a /v1/search response into songs, then albums, then playlists.
+/// Turns a /v1/search response into artists, songs, albums and playlists.
 /// Spotify can return null entries (e.g. removed playlists); those are skipped.
 List<SpotifyItem> parseSearch(Map<String, dynamic> r) {
   List<Map<String, dynamic>> items(String key) =>
@@ -89,11 +118,24 @@ List<SpotifyItem> parseSearch(Map<String, dynamic> r) {
           .whereType<Map<String, dynamic>>()
           .toList();
   return [
+    for (final a in items('artists')) ?SpotifyItem.fromArtist(a),
     for (final t in items('tracks')) ?SpotifyItem.fromTrack(t),
     for (final a in items('albums')) ?SpotifyItem.fromAlbum(a),
     for (final p in items('playlists')) ?SpotifyItem.fromPlaylist(p),
   ];
 }
+
+/// The songs in a /v1/search response that really are by the artist with
+/// [artistId], not by someone with a similar name.
+List<SpotifyItem> songsBy(Map<String, dynamic> r, String artistId) => [
+  for (final t
+      in ((r['tracks'] as Map?)?['items'] as List? ?? [])
+          .whereType<Map<String, dynamic>>())
+    if ((t['artists'] as List? ?? []).any(
+      (a) => a is Map && a['id'] == artistId,
+    ))
+      ?SpotifyItem.fromTrack(t),
+];
 
 /// Playlist ids in a /v1/me/player/recently-played response, newest first,
 /// each once.
@@ -139,9 +181,14 @@ class SpotifyApi {
   Future<List<Map<String, dynamic>>> _all(
     String path, {
     int limit = 500,
+    int pageSize = 50,
+    Map<String, String> query = const {},
   }) async {
     final out = <Map<String, dynamic>>[];
-    Uri? next = Uri.https('api.spotify.com', path, {'limit': '50'});
+    Uri? next = Uri.https('api.spotify.com', path, {
+      'limit': '$pageSize',
+      ...query,
+    });
     while (next != null && out.length < limit) {
       final page = await _get(next);
       out.addAll(
@@ -179,16 +226,44 @@ class SpotifyApi {
         ?SpotifyItem.fromAlbum(s['album'] as Map<String, dynamic>),
   ];
 
-  /// Searches Spotify's catalog for songs, albums and playlists.
+  /// Searches Spotify's catalog for artists, songs, albums and playlists.
   Future<List<SpotifyItem>> search(String query) async => parseSearch(
     await _get(
       Uri.https('api.spotify.com', '/v1/search', {
         'q': query,
-        'type': 'track,album,playlist',
+        'type': 'artist,track,album,playlist',
         'limit': '10',
       }),
     ),
   );
+
+  /// Songs by [artist], then their albums and singles. Spotify no longer
+  /// offers an artist's top tracks, so the songs come from a search.
+  Future<List<SpotifyItem>> artistMusic(SpotifyItem artist) async {
+    final name = artist.name.replaceAll('"', ' ');
+    final songs =
+        _get(
+          Uri.https('api.spotify.com', '/v1/search', {
+            'q': 'artist:"$name"',
+            'type': 'track',
+            'limit': '10',
+          }),
+        ).then(
+          (r) => songsBy(r, artist.ref.id),
+          // The albums are still worth showing.
+          onError: (_) => <SpotifyItem>[],
+        );
+    final albums = await _all(
+      '/v1/artists/${artist.ref.id}/albums',
+      limit: 50,
+      pageSize: 10,
+      query: {'include_groups': 'album,single'},
+    );
+    return [
+      ...await songs,
+      for (final a in albums) ?SpotifyItem.fromArtistAlbum(a),
+    ];
+  }
 
   Future<String?> displayName() async =>
       (await _get(Uri.https('api.spotify.com', '/v1/me')))['display_name']
