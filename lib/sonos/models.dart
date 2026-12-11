@@ -1,12 +1,16 @@
+import 'other_players.dart' show Brand;
+
 class SonosSpeaker {
   const SonosSpeaker({
     required this.uuid,
     required this.name,
     required this.ip,
+    this.brand = Brand.sonos,
   });
   final String uuid;
   final String name;
   final String ip;
+  final Brand brand;
 }
 
 /// A physical Sonos device, including hidden ones (sub, surrounds, the

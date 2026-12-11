@@ -143,6 +143,10 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
 - **Compatibility report** (Settings → About): read-only checks of every
   speaker, as a report you can copy and share. It has no IP or MAC addresses,
   serial numbers or room names. Useful for testing older speakers.
+- **Other brands (basic)**: Bluesound/BluOS and Yamaha MusicCast speakers
+  show up as rooms too, with now playing, play/pause, next/previous, volume
+  and mute. Starting music, queues, grouping and sound settings are Sonos
+  only. Untested on real hardware so far: reports are welcome.
 - **Colours**: change the accent and background colour in any theme.
 
 ## Themes
