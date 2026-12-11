@@ -20,8 +20,9 @@ class SonosController extends ChangeNotifier {
 
   final Set<String> _knownIps = {};
 
-  /// Speakers of other brands (BluOS, MusicCast), by their id.
+  /// Speakers of other brands (BluOS, MusicCast, SoundTouch), by their id.
   final Map<String, OtherPlayer> _others = {};
+  final Map<String, PlayerStatus> _otherStatus = {};
   final Set<String> _notPlayers = {};
   http.Client httpClient = http.Client();
 
@@ -36,9 +37,15 @@ class SonosController extends ChangeNotifier {
   /// settings) work for [g].
   bool isSonos(SonosGroup g) => g.coordinator.brand == Brand.sonos;
 
-  static const _notSonos =
-      'This speaker is not a Sonos: Sonso can play, pause, skip and set the '
-      'volume, but cannot start music on it.';
+  bool canShuffle(SonosGroup g) => _playerOf(g)?.canShuffle ?? isSonos(g);
+
+  /// Whether [g] has its own music menu (see [browse]) instead of the Sonos
+  /// music sources.
+  bool canBrowse(SonosGroup g) => _playerOf(g)?.canBrowse ?? false;
+
+  static String _notSonos(SonosGroup g) =>
+      'This only works on Sonos speakers, and ${g.coordinator.name} is not a '
+      'Sonos.';
   List<SonosGroup> groups = [];
 
   /// Every physical device, hidden ones (sub, surrounds, stereo pair) included.
@@ -92,12 +99,16 @@ class SonosController extends ChangeNotifier {
     for (final t in _throttles.values) {
       t.cancel();
     }
+    for (final p in _others.values) {
+      p.close();
+    }
     super.dispose();
   }
 
   Future<void> discover() async {
     discovering = true;
     error = null;
+    _notPlayers.clear();
     notifyListeners();
     // Search for other brands at the same time, but never make Sonos speakers
     // wait for it.
@@ -130,14 +141,14 @@ class SonosController extends ChangeNotifier {
     }
   }
 
-  /// Checks which of [ips] are Bluesound or Yamaha MusicCast speakers.
+  /// Checks which of [ips] are speakers of another brand.
   Future<void> _findOthers(Set<String> ips) async {
     try {
       await Future.wait([
         for (final ip in ips)
           if (!_knownIps.contains(ip) &&
               !_notPlayers.contains(ip) &&
-              !_others.values.any((p) => p.ip == ip))
+              !_others.values.any((p) => p.address == ip))
             _probe(ip),
       ]);
     } catch (_) {
@@ -151,7 +162,13 @@ class SonosController extends ChangeNotifier {
       _notPlayers.add(ip);
       return false;
     }
+    if (_disposed) {
+      p.close();
+      return false;
+    }
+    _others[p.id]?.close();
     _others[p.id] = p;
+    p.listen(() => unawaited(_otherChanged(p)));
     return true;
   }
 
@@ -179,6 +196,7 @@ class SonosController extends ChangeNotifier {
   Future<void> refresh() async {
     if (_polling || (_knownIps.isEmpty && _others.isEmpty)) return;
     _polling = true;
+    final others = Future.wait(_others.values.toList().map(_readOther));
     try {
       ({List<SonosGroup> groups, List<SonosDevice> devices})? fresh;
       for (final ip in _knownIps.toList()) {
@@ -197,7 +215,8 @@ class SonosController extends ChangeNotifier {
       error = fresh == null && _knownIps.isNotEmpty
           ? 'Lost contact with your Sonos speakers.'
           : null;
-      groups = [...?fresh?.groups, for (final p in _others.values) p.asGroup()];
+      await others;
+      groups = [...?fresh?.groups, ..._otherGroups()];
       devices = fresh?.devices ?? [];
       for (final g in groups) {
         if (isSonos(g)) _knownIps.addAll(g.members.map((m) => m.ip));
@@ -212,25 +231,83 @@ class SonosController extends ChangeNotifier {
     }
   }
 
+  Future<void> _readOther(OtherPlayer p) async {
+    try {
+      _otherStatus[p.id] = await p.status();
+    } catch (_) {
+      // Asleep or unplugged: keep what we knew.
+    }
+  }
+
+  /// A player of another brand told us about a change.
+  Future<void> _otherChanged(OtherPlayer p) async {
+    await _readOther(p);
+    if (_disposed) return;
+    groups = [...groups.where(isSonos), ..._otherGroups()];
+    states.removeWhere(
+      (uuid, _) => !groups.any((g) => g.coordinatorUuid == uuid),
+    );
+    for (final g in groups) {
+      if (!isSonos(g)) _applyOther(g);
+    }
+    notifyListeners();
+  }
+
+  /// The other brands' speakers as groups: each leader with its followers.
+  List<SonosGroup> _otherGroups() {
+    final taken = <String>{};
+    for (final p in _others.values) {
+      if (taken.contains(p.id)) continue;
+      taken.addAll(p.followers.where((f) => f != p.id));
+    }
+    return [
+      for (final p in _others.values)
+        if (!taken.contains(p.id))
+          SonosGroup(
+            id: p.id,
+            coordinatorUuid: p.id,
+            members: [
+              p.speaker,
+              for (final f in p.followers)
+                if (f != p.id) ?_others[f]?.speaker,
+            ],
+          ),
+    ];
+  }
+
+  void _applyOther(SonosGroup g) {
+    final s = stateOf(g);
+    final id = g.coordinatorUuid;
+    final lead = _otherStatus[id];
+    if (lead != null) {
+      if (!_held('play:$id')) s.playState = lead.playState;
+      s.track = lead.track;
+      if (!_held('mode:$id')) {
+        s.shuffle = lead.shuffle ?? false;
+        s.repeat = lead.repeat ?? false;
+      }
+    }
+    for (final m in g.members) {
+      final st = _otherStatus[m.uuid];
+      final vol = st?.volume;
+      if (vol != null && !_held('vol:${m.uuid}') && !_held('gvol:$id')) {
+        s.volumes[m.uuid] = vol;
+      }
+      final muted = st?.muted;
+      if (muted != null && !_held('mute:${m.uuid}')) s.muted[m.uuid] = muted;
+    }
+    if (!_held('gvol:$id')) s.groupVolume = _average(g);
+  }
+
+  int _average(SonosGroup g) {
+    final v = [for (final m in g.members) ?stateOf(g).volumes[m.uuid]];
+    return v.isEmpty ? 0 : (v.reduce((a, b) => a + b) / v.length).round();
+  }
+
   Future<void> _refreshGroup(SonosGroup g) async {
+    if (!isSonos(g)) return _applyOther(g);
     final s = stateOf(g);
     final ip = g.coordinator.ip;
-    final other = _playerOf(g);
-    if (other != null) {
-      try {
-        final st = await other.status();
-        if (!_held('play:${g.coordinatorUuid}')) s.playState = st.playState;
-        s.track = st.track;
-        final vol = st.volume;
-        final id = g.coordinatorUuid;
-        if (vol != null && !_held('vol:$id') && !_held('gvol:$id')) {
-          s.volumes[id] = vol;
-          s.groupVolume = vol;
-        }
-        if (st.muted != null && !_held('mute:$id')) s.muted[id] = st.muted!;
-      } catch (_) {}
-      return;
-    }
     try {
       final results = await Future.wait([
         SonosApi.getPlayState(ip),
@@ -308,18 +385,27 @@ class SonosController extends ChangeNotifier {
 
   /// Jumps to [to] in the current track.
   Future<void> seek(SonosGroup g, Duration to) async {
-    if (!isSonos(g)) return;
-    await _run(() => SonosApi.seek(g.coordinator.ip, to));
+    await _run(
+      () => _playerOf(g)?.seek(to) ?? SonosApi.seek(g.coordinator.ip, to),
+    );
     unawaited(refresh());
   }
 
   Future<void> setPlayMode(SonosGroup g, {bool? shuffle, bool? repeat}) async {
-    if (!isSonos(g)) return;
+    if (!canShuffle(g)) return;
+    final other = _playerOf(g);
     final s = stateOf(g);
     s.shuffle = shuffle ?? s.shuffle;
     s.repeat = repeat ?? s.repeat;
     _touch('mode:${g.coordinatorUuid}');
     notifyListeners();
+    if (other != null) {
+      await _run(() async {
+        if (shuffle != null) await other.setShuffle(shuffle);
+        if (repeat != null) await other.setRepeat(repeat);
+      });
+      return;
+    }
     await _run(
       () => SonosApi.setPlayMode(
         g.coordinator.ip,
@@ -351,27 +437,45 @@ class SonosController extends ChangeNotifier {
       'vol:${sp.uuid}',
       () => _run(
         () =>
-            _playerOf(g)?.setVolume(volume) ??
+            _others[sp.uuid]?.setVolume(volume) ??
             SonosApi.setVolume(sp.ip, volume),
       ),
     );
   }
 
-  Future<void> beginGroupVolumeChange(SonosGroup g) => !isSonos(g)
-      ? Future.value()
-      : _run(() => SonosApi.snapshotGroupVolume(g.coordinator.ip));
+  Future<void> beginGroupVolumeChange(SonosGroup g) async {
+    if (isSonos(g)) {
+      return _run(() => SonosApi.snapshotGroupVolume(g.coordinator.ip));
+    }
+    _balance.remove(g.coordinatorUuid);
+  }
+
+  /// Volumes of a non-Sonos group when its group volume started to move, so
+  /// the balance between the speakers survives a trip to 0 or 100.
+  final Map<String, Map<String, int>> _balance = {};
 
   void setGroupVolume(SonosGroup g, int volume) {
-    stateOf(g).groupVolume = volume;
-    _touch('gvol:${g.coordinatorUuid}');
+    final id = g.coordinatorUuid;
+    final s = stateOf(g);
+    if (!isSonos(g)) {
+      if (!_held('gvol:$id')) _balance.remove(id);
+      final before = _balance[id] ??= {
+        for (final m in g.members) m.uuid: s.volumes[m.uuid] ?? s.groupVolume,
+      };
+      final from = (before.values.reduce((a, b) => a + b) / before.length)
+          .round();
+      for (final m in g.members) {
+        final v = (before[m.uuid] ?? volume) + volume - from;
+        setSpeakerVolume(g, m, v.clamp(0, 100));
+      }
+    }
+    s.groupVolume = volume;
+    _touch('gvol:$id');
     notifyListeners();
+    if (!isSonos(g)) return;
     _throttle(
-      'gvol:${g.coordinatorUuid}',
-      () => _run(
-        () =>
-            _playerOf(g)?.setVolume(volume) ??
-            SonosApi.setGroupVolume(g.coordinator.ip, volume),
-      ),
+      'gvol:$id',
+      () => _run(() => SonosApi.setGroupVolume(g.coordinator.ip, volume)),
     );
   }
 
@@ -390,10 +494,11 @@ class SonosController extends ChangeNotifier {
       _touch('mute:${m.uuid}');
     }
     notifyListeners();
-    final other = _playerOf(g);
     await Future.wait([
       for (final m in g.members)
-        _run(() => other?.setMute(mute) ?? SonosApi.setMute(m.ip, mute)),
+        _run(
+          () => _others[m.uuid]?.setMute(mute) ?? SonosApi.setMute(m.ip, mute),
+        ),
     ]);
   }
 
@@ -450,7 +555,7 @@ class SonosController extends ChangeNotifier {
     _touch('mute:${sp.uuid}');
     notifyListeners();
     await _run(
-      () => _playerOf(g)?.setMute(mute) ?? SonosApi.setMute(sp.ip, mute),
+      () => _others[sp.uuid]?.setMute(mute) ?? SonosApi.setMute(sp.ip, mute),
     );
   }
 
@@ -735,7 +840,7 @@ class SonosController extends ChangeNotifier {
   /// Speaks [text] on [g], then resumes what was playing. Returns an error
   /// message, or null when it worked.
   Future<String?> say(SonosGroup g, String text, {String lang = 'en'}) async {
-    if (!isSonos(g)) return _notSonos;
+    if (!isSonos(g)) return _notSonos(g);
     try {
       await const SpeechAnnouncer().announce(
         g.coordinator.ip,
@@ -750,8 +855,9 @@ class SonosController extends ChangeNotifier {
 
   /// The queue of [g]; empty on failure.
   Future<List<TrackInfo>> loadQueue(SonosGroup g) async {
-    if (!isSonos(g)) return const [];
     try {
+      final other = _playerOf(g);
+      if (other != null) return await other.queue();
       return await SonosMusic.getQueue(g.coordinator.ip);
     } catch (_) {
       return const [];
@@ -759,9 +865,45 @@ class SonosController extends ChangeNotifier {
   }
 
   /// Jumps to track [index] (0-based) of the queue of [g].
-  Future<bool> playQueueItem(SonosGroup g, int index) => _playMusic(
-    g,
-    () => SonosMusic.playQueueTrack(g.coordinator.ip, g.coordinatorUuid, index),
+  Future<bool> playQueueItem(SonosGroup g, int index) {
+    final other = _playerOf(g);
+    if (other != null) return _start(g, () => other.playQueueItem(index));
+    return _playMusic(
+      g,
+      () =>
+          SonosMusic.playQueueTrack(g.coordinator.ip, g.coordinatorUuid, index),
+    );
+  }
+
+  // ---------------- The music menu of other brands ----------------
+
+  /// Opens [key] in the player's own music menu, or the top of it.
+  Future<PlayerMusicPage> browse(SonosGroup g, [String? key]) =>
+      _playerOf(g)?.browse(key) ??
+      Future.value(const PlayerMusicPage(items: []));
+
+  Future<PlayerMusicPage> searchMenu(SonosGroup g, String key, String words) =>
+      _playerOf(g)?.search(key, words) ??
+      Future.value(const PlayerMusicPage(items: []));
+
+  /// Runs what a menu item offers, such as playing it.
+  Future<bool> startMenuItem(SonosGroup g, String action) async {
+    final other = _playerOf(g);
+    return other != null && await _start(g, () => other.start(action));
+  }
+
+  /// The bass of one speaker of another brand; null when it has no setting.
+  Future<BassRange?> otherBass(SonosSpeaker sp) async {
+    try {
+      return await _others[sp.uuid]?.bass();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void setOtherBass(SonosSpeaker sp, int value) => _throttle(
+    'bass:${sp.uuid}',
+    () => _run(() async => _others[sp.uuid]?.setBass(value)),
   );
 
   /// Plays a Spotify playlist or album on [g] through the Spotify account
@@ -782,10 +924,16 @@ class SonosController extends ChangeNotifier {
 
   Future<bool> _playMusic(SonosGroup g, Future<void> Function() play) async {
     if (!isSonos(g)) {
-      error = _notSonos;
+      error = canBrowse(g)
+          ? '${_notSonos(g)} Pick something from its own music menu.'
+          : _notSonos(g);
       notifyListeners();
       return false;
     }
+    return _start(g, play);
+  }
+
+  Future<bool> _start(SonosGroup g, Future<void> Function() play) async {
     try {
       await play();
       final s = stateOf(g);
@@ -811,11 +959,7 @@ class SonosController extends ChangeNotifier {
     SonosGroup group,
     Set<String> memberUuids,
   ) async {
-    if (!isSonos(group)) {
-      error = 'Only Sonos speakers can be grouped.';
-      notifyListeners();
-      return;
-    }
+    if (!isSonos(group)) return _setOtherMembers(group, memberUuids);
     busy = true;
     notifyListeners();
     final coordinator = group.coordinatorUuid;
@@ -843,10 +987,80 @@ class SonosController extends ChangeNotifier {
     }
   }
 
+  Future<void> _setOtherMembers(SonosGroup group, Set<String> wanted) async {
+    final lead = _playerOf(group);
+    if (lead == null) return;
+    final current = group.members.map((m) => m.uuid).toSet();
+    List<OtherPlayer> players(Set<String> ids) => [
+      for (final id in ids)
+        if (id != lead.id && _others[id]?.brand == lead.brand) _others[id]!,
+    ];
+    final leaving = players(current.difference(wanted));
+    final joining = players(wanted.difference(current));
+    if (!lead.canGroup) {
+      error = 'Sonso cannot group ${lead.brand.label} speakers.';
+      notifyListeners();
+      return;
+    }
+    await _regroupOthers([lead, ...leaving, ...joining], () async {
+      if (leaving.isNotEmpty) await lead.removeFollowers(leaving);
+      for (final p in joining) {
+        await _detach(p);
+      }
+      if (joining.isNotEmpty) await lead.addFollowers(joining);
+    });
+  }
+
+  /// Takes [p] out of whatever group it is in.
+  Future<void> _detach(OtherPlayer p) async {
+    final g = groups
+        .where((g) => g.members.any((m) => m.uuid == p.id))
+        .firstOrNull;
+    final lead = _others[g?.coordinatorUuid];
+    if (g == null || lead == null || g.members.length < 2) return;
+    if (lead != p) return lead.removeFollowers([p]);
+    await p.leaveOwnGroup([
+      for (final m in g.members)
+        if (m.uuid != p.id) ?_others[m.uuid],
+    ]);
+  }
+
+  Future<void> _regroupOthers(
+    List<OtherPlayer> involved,
+    Future<void> Function() change,
+  ) async {
+    busy = true;
+    notifyListeners();
+    String? failed;
+    try {
+      await change();
+    } catch (e) {
+      failed = 'Regrouping failed: $e';
+    }
+    busy = false;
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    for (final p in involved) {
+      p.reload();
+    }
+    await refresh();
+    if (failed != null) {
+      error = failed;
+      notifyListeners();
+    }
+  }
+
   /// Takes one speaker out of its group so it plays on its own. Works for
   /// the group's coordinator too; the others carry on without it.
   Future<void> leaveGroup(SonosSpeaker sp) async {
-    if (sp.brand != Brand.sonos) return;
+    final other = _others[sp.uuid];
+    if (other != null) {
+      final g = groups.firstWhere(
+        (g) => g.members.any((m) => m.uuid == sp.uuid),
+      );
+      return _regroupOthers([
+        for (final m in g.members) ?_others[m.uuid],
+      ], () => _detach(other));
+    }
     busy = true;
     notifyListeners();
     try {
@@ -860,31 +1074,43 @@ class SonosController extends ChangeNotifier {
     }
   }
 
-  List<SonosSpeaker> get _sonosSpeakers => [
-    for (final s in allSpeakers)
-      if (s.brand == Brand.sonos) s,
-  ];
-
-  /// True when every Sonos speaker plays in one single group.
-  bool get allGrouped {
-    final sonos = groups.where(isSonos).toList();
-    return sonos.length == 1 && sonos.first.members.length > 1;
+  /// Rooms by brand, for brands with at least two speakers that can play
+  /// together. Speakers of different brands can't.
+  Iterable<List<SonosGroup>> get _groupable sync* {
+    for (final brand in Brand.values) {
+      final own = [
+        for (final g in groups)
+          if (g.coordinator.brand == brand &&
+              (isSonos(g) || (_playerOf(g)?.canGroup ?? false)))
+            g,
+      ];
+      if (own.expand((g) => g.members).length > 1) yield own;
+    }
   }
 
+  /// True when every speaker that can be grouped is: one group per brand.
+  bool get allGrouped =>
+      canGroupAll && _groupable.every((own) => own.length == 1);
+
   /// Whether there is anything to group or ungroup.
-  bool get canGroupAll => _sonosSpeakers.length > 1;
+  bool get canGroupAll => _groupable.isNotEmpty;
 
   /// Puts every Sonos speaker in one group, led by the group that is
-  /// playing (or the first). When they already are, splits them again.
+  /// playing (or the first), and the same for other brands. When they
+  /// already are, splits them again.
   Future<void> toggleGroupAll() async {
     if (allGrouped) return ungroupAll();
-    final sonos = groups.where(isSonos).toList();
-    if (sonos.isEmpty) return;
-    final lead = sonos.firstWhere(
-      (g) => stateOf(g).playState == PlayState.playing,
-      orElse: () => sonos.first,
-    );
-    await setGroupMembers(lead, _sonosSpeakers.map((s) => s.uuid).toSet());
+    for (final own in _groupable.toList()) {
+      if (own.length == 1) continue;
+      final lead = own.firstWhere(
+        (g) => stateOf(g).playState == PlayState.playing,
+        orElse: () => own.first,
+      );
+      await setGroupMembers(lead, {
+        for (final g in own)
+          for (final m in g.members) m.uuid,
+      });
+    }
   }
 
   /// Splits every group so each speaker plays on its own.
@@ -893,15 +1119,32 @@ class SonosController extends ChangeNotifier {
     notifyListeners();
     try {
       for (final g in groups) {
-        for (final m in g.members) {
-          if (m.uuid != g.coordinatorUuid) await SonosApi.leave(m.ip);
+        final followers = [
+          for (final m in g.members)
+            if (m.uuid != g.coordinatorUuid) m,
+        ];
+        if (followers.isEmpty) continue;
+        final lead = _playerOf(g);
+        if (lead != null) {
+          await lead.removeFollowers([
+            for (final m in followers) ?_others[m.uuid],
+          ]);
+          continue;
+        }
+        for (final m in followers) {
+          await SonosApi.leave(m.ip);
         }
       }
     } catch (e) {
       error = 'Ungrouping failed: $e';
     } finally {
       busy = false;
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await Future<void>.delayed(
+        Duration(milliseconds: _others.isEmpty ? 600 : 1200),
+      );
+      for (final p in _others.values) {
+        p.reload();
+      }
       await refresh();
     }
   }

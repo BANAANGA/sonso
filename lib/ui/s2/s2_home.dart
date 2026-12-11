@@ -9,6 +9,7 @@ import '../group_sheet.dart';
 import '../home_page.dart';
 import '../music_sources.dart';
 import '../music_widgets.dart';
+import '../player_music.dart';
 import '../player_common.dart';
 import '../settings_page.dart';
 import '../sonsify/player.dart' show showRoomPicker;
@@ -96,30 +97,33 @@ class _S2HomeState extends State<S2Home> {
             ),
             _TitledTab(
               title: 'Search',
-              child: _session == null
-                  ? const Center(child: Text('Spotify is not available'))
-                  : ListenableBuilder(
-                      listenable: _session!.auth,
-                      builder: (context, _) => Column(
-                        children: [
-                          Expanded(
-                            child: _session!.auth.loggedIn
-                                ? SpotifySearchView(
-                                    controller: c,
-                                    group: _group,
-                                    api: _session!.api,
-                                  )
-                                : SpotifyConnectPrompt(
-                                    auth: _session!.auth,
-                                    message:
-                                        'Connect Spotify to search for music.',
-                                  ),
-                          ),
-                          SpotifyLinkRow(controller: c, group: _group),
-                          const SizedBox(height: 8),
-                        ],
+              child: SpeakerMusic(
+                controller: c,
+                group: _group,
+                otherwise: _session == null
+                    ? const Center(child: Text('Spotify is not available'))
+                    : ListenableBuilder(
+                        listenable: _session!.auth,
+                        builder: (context, _) => Column(
+                          children: [
+                            Expanded(
+                              child: _session!.auth.loggedIn
+                                  ? SpotifySearchView(
+                                      controller: c,
+                                      group: _group,
+                                      api: _session!.api,
+                                    )
+                                  : SpotifyConnectPrompt(
+                                      auth: _session!.auth,
+                                      message: 'Connect Spotify to search for music.',
+                                    ),
+                            ),
+                            SpotifyLinkRow(controller: c, group: _group),
+                            const SizedBox(height: 8),
+                          ],
+                        ),
                       ),
-                    ),
+              ),
             ),
           ] else
             for (var i = 0; i < 4; i++)

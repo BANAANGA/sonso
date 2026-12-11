@@ -3,18 +3,23 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:xml/xml.dart';
 
+import 'bluos.dart';
 import 'models.dart';
+import 'soundtouch.dart';
+
+export 'bluos.dart';
+export 'soundtouch.dart';
 
 /// Speaker brands Sonso can control besides Sonos.
-enum Brand { sonos, bluos, musiccast }
+enum Brand { sonos, bluos, musiccast, soundtouch }
 
 extension BrandName on Brand {
   String get label => switch (this) {
     Brand.sonos => 'Sonos',
-    Brand.bluos => 'Bluesound (BluOS)',
+    Brand.bluos => 'BluOS',
     Brand.musiccast => 'Yamaha MusicCast',
+    Brand.soundtouch => 'Bose SoundTouch',
   };
 }
 
@@ -25,6 +30,8 @@ class PlayerStatus {
     this.track,
     this.volume,
     this.muted,
+    this.shuffle,
+    this.repeat,
   });
   final PlayState playState;
   final TrackInfo? track;
@@ -32,7 +39,47 @@ class PlayerStatus {
   /// 0 to 100, or null when the player didn't say.
   final int? volume;
   final bool? muted;
+  final bool? shuffle;
+  final bool? repeat;
 }
+
+/// A line in a player's own music menu: something to open ([browseKey]), to
+/// play ([play]), both, or just a heading.
+class PlayerMusicItem {
+  const PlayerMusicItem({
+    required this.title,
+    this.subtitle = '',
+    this.artUrl,
+    this.browseKey,
+    this.play,
+    this.actions = const [],
+  });
+  final String title;
+  final String subtitle;
+  final String? artUrl;
+  final String? browseKey;
+
+  /// What to hand to [OtherPlayer.start].
+  final String? play;
+
+  /// More things to do with it, such as "Add to queue".
+  final List<({String label, String action})> actions;
+
+  bool get isHeading => browseKey == null && play == null;
+}
+
+class PlayerMusicPage {
+  const PlayerMusicPage({required this.items, this.searchKey, this.nextKey});
+  final List<PlayerMusicItem> items;
+
+  /// Set when this page can be searched.
+  final String? searchKey;
+
+  /// Set when there is more to load.
+  final String? nextKey;
+}
+
+typedef BassRange = ({int value, int min, int max});
 
 /// A speaker of another brand found on the network.
 abstract class OtherPlayer {
@@ -43,10 +90,22 @@ abstract class OtherPlayer {
 
   Brand get brand;
 
+  /// The IP address, with the port when it isn't the usual one.
+  String get address => ip;
+
   /// A stable id for the app's room list.
-  String get id => '${brand.name}:$ip';
+  String get id => '${brand.name}:$address';
 
   Future<PlayerStatus> status();
+
+  /// Calls [onChange] when the player reports a change by itself. Does
+  /// nothing for brands that have to be asked.
+  void listen(void Function() onChange) {}
+
+  /// Makes the next [status] ask the player again.
+  void reload() {}
+  void close() {}
+
   Future<void> play();
   Future<void> pause();
   Future<void> next();
@@ -54,95 +113,49 @@ abstract class OtherPlayer {
   Future<void> setVolume(int percent);
   Future<void> setMute(bool mute);
 
-  Future<String> getText(Uri uri) async {
-    final res = await client.get(uri).timeout(const Duration(seconds: 4));
+  // What follows is optional; not every brand can do it.
+
+  Future<void> seek(Duration to) async {}
+
+  bool get canShuffle => false;
+  Future<void> setShuffle(bool on) async {}
+  Future<void> setRepeat(bool on) async {}
+
+  Future<List<TrackInfo>> queue() async => const [];
+  Future<void> playQueueItem(int index) async {}
+
+  /// The player's own music menu. Without [key], the top of it.
+  bool get canBrowse => false;
+  Future<PlayerMusicPage> browse([String? key]) async =>
+      const PlayerMusicPage(items: []);
+  Future<PlayerMusicPage> search(String key, String words) async =>
+      const PlayerMusicPage(items: []);
+  Future<void> start(String action) async {}
+
+  /// Null when the bass can't be changed.
+  Future<BassRange?> bass() async => null;
+  Future<void> setBass(int value) async {}
+
+  /// Ids of the players that play along with this one.
+  bool get canGroup => false;
+  List<String> get followers => const [];
+  Future<void> addFollowers(List<OtherPlayer> players) async {}
+  Future<void> removeFollowers(List<OtherPlayer> players) async {}
+
+  /// Takes this player out of the group it leads.
+  Future<void> leaveOwnGroup(List<OtherPlayer> followers) =>
+      removeFollowers(followers);
+
+  Future<String> getText(Uri uri, {Duration? timeout}) async {
+    final res = await client
+        .get(uri)
+        .timeout(timeout ?? const Duration(seconds: 4));
     if (res.statusCode != 200) throw Exception('${res.statusCode} from $ip');
     return utf8.decode(res.bodyBytes, allowMalformed: true);
   }
 
-  /// This player as a one-speaker room for the app.
-  SonosGroup asGroup() => SonosGroup(
-    id: id,
-    coordinatorUuid: id,
-    members: [SonosSpeaker(uuid: id, name: name, ip: ip, brand: brand)],
-  );
-}
-
-// ---------------- Bluesound / BluOS ----------------
-
-/// BluOS players answer on port 11000 with small XML documents.
-class BluosPlayer extends OtherPlayer {
-  BluosPlayer(super.ip, super.name, super.client);
-
-  @override
-  Brand get brand => Brand.bluos;
-
-  Uri _u(String path, [Map<String, String>? q]) => Uri(
-    scheme: 'http',
-    host: ip,
-    port: 11000,
-    path: path,
-    queryParameters: q,
-  );
-
-  static PlayerStatus parseStatus(String xml, String ip) {
-    final root = XmlDocument.parse(xml).rootElement;
-    String? t(String name) => root
-        .findElements(name)
-        .map((e) => e.innerText.trim())
-        .where((s) => s.isNotEmpty)
-        .firstOrNull;
-    final state = switch (t('state')) {
-      'play' || 'stream' => PlayState.playing,
-      'pause' => PlayState.paused,
-      _ => PlayState.stopped,
-    };
-    final title = t('title1');
-    final art = t('image');
-    final vol = int.tryParse(t('volume') ?? '');
-    return PlayerStatus(
-      playState: state,
-      track: title == null
-          ? null
-          : TrackInfo(
-              title: title,
-              artist: t('title2') ?? '',
-              album: t('title3') ?? '',
-              artUrl: art == null
-                  ? null
-                  : art.startsWith('/')
-                  ? 'http://$ip:11000$art'
-                  : art,
-            ),
-      volume: vol?.clamp(0, 100),
-      muted: t('mute') == null ? null : t('mute') != '0',
-    );
-  }
-
-  /// The player's name from `/SyncStatus`, or null if this isn't a BluOS player.
-  static String? parseName(String xml) {
-    final root = XmlDocument.parse(xml).rootElement;
-    if (root.name.local != 'SyncStatus') return null;
-    return root.getAttribute('name');
-  }
-
-  @override
-  Future<PlayerStatus> status() async =>
-      parseStatus(await getText(_u('/Status')), ip);
-  @override
-  Future<void> play() => getText(_u('/Play'));
-  @override
-  Future<void> pause() => getText(_u('/Pause'));
-  @override
-  Future<void> next() => getText(_u('/Skip'));
-  @override
-  Future<void> previous() => getText(_u('/Back'));
-  @override
-  Future<void> setVolume(int percent) =>
-      getText(_u('/Volume', {'level': '${percent.clamp(0, 100)}'}));
-  @override
-  Future<void> setMute(bool mute) =>
-      getText(_u('/Volume', {'mute': mute ? '1' : '0'}));
+  SonosSpeaker get speaker =>
+      SonosSpeaker(uuid: id, name: name, ip: ip, brand: brand);
 }
 
 // ---------------- Yamaha MusicCast ----------------
@@ -244,43 +257,56 @@ class MusicCastPlayer extends OtherPlayer {
 
 // ---------------- Finding them ----------------
 
-/// Works out whether the device at [ip] is a BluOS or MusicCast player.
-/// Returns null for anything else (including Sonos).
-Future<OtherPlayer?> probePlayer(String ip, http.Client client) async {
-  Future<String?> tryGet(Uri u) async {
-    try {
-      final r = await client.get(u).timeout(const Duration(seconds: 2));
-      return r.statusCode == 200 ? utf8.decode(r.bodyBytes) : null;
-    } catch (_) {
-      return null;
-    }
+/// A quick look whether anything answers at [uri].
+Future<String?> probeText(Uri uri, http.Client client) async {
+  try {
+    final r = await client.get(uri).timeout(const Duration(seconds: 2));
+    if (r.statusCode != 200) return null;
+    return utf8.decode(r.bodyBytes, allowMalformed: true);
+  } catch (_) {
+    return null;
   }
-
-  final blu = await tryGet(Uri.parse('http://$ip:11000/SyncStatus'));
-  if (blu != null) {
-    try {
-      final name = BluosPlayer.parseName(blu);
-      if (name != null) return BluosPlayer(ip, name, client);
-    } catch (_) {}
-  }
-  final yam = await tryGet(
-    Uri.parse('http://$ip/YamahaExtendedControl/v1/system/getNetworkStatus'),
-  );
-  if (yam != null) {
-    try {
-      final j = jsonDecode(yam) as Map<String, dynamic>;
-      final name = j['network_name'] as String?;
-      if (j['response_code'] == 0 && name != null) {
-        return MusicCastPlayer(ip, name, client);
-      }
-    } catch (_) {}
-  }
-  return null;
 }
 
-/// Finds addresses of UPnP media renderers with SSDP; BluOS and MusicCast
-/// speakers announce themselves that way.
-Future<Set<String>> discoverRenderers({
+Future<MusicCastPlayer?> _probeMusicCast(String ip, http.Client client) async {
+  final text = await probeText(
+    Uri.parse('http://$ip/YamahaExtendedControl/v1/system/getNetworkStatus'),
+    client,
+  );
+  if (text == null) return null;
+  try {
+    final j = jsonDecode(text) as Map<String, dynamic>;
+    final name = j['network_name'] as String?;
+    if (j['response_code'] != 0 || name == null) return null;
+    return MusicCastPlayer(ip, name, client);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Works out which brand answers at [address] (`ip`, or `ip:port` for BluOS).
+/// Returns null for anything else, including Sonos.
+Future<OtherPlayer?> probePlayer(String address, http.Client client) async {
+  if (address.contains(':')) return probeBluos(address, client);
+  final found = await Future.wait<OtherPlayer?>([
+    probeBluos(address, client),
+    _probeMusicCast(address, client),
+    probeSoundTouch(address, client),
+  ]);
+  return found.nonNulls.firstOrNull;
+}
+
+/// Addresses that may be speakers of another brand: BluOS players announce
+/// themselves with LSDP, MusicCast and SoundTouch as UPnP media renderers.
+Future<Set<String>> discoverRenderers() async {
+  final found = await Future.wait([
+    for (final search in [_discoverUpnp, Lsdp.discover])
+      search().catchError((Object _) => <String>{}),
+  ]);
+  return {...found[0], ...found[1]};
+}
+
+Future<Set<String>> _discoverUpnp({
   Duration timeout = const Duration(seconds: 3),
 }) async {
   final found = <String>{};

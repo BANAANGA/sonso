@@ -40,7 +40,11 @@ class _GroupSheetState extends State<_GroupSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final speakers = widget.controller.allSpeakers;
+    // Speakers of different brands can't play together.
+    final speakers = [
+      for (final s in widget.controller.allSpeakers)
+        if (s.brand == widget.group.coordinator.brand) s,
+    ];
     final leader = widget.group.coordinatorUuid;
     return SafeArea(
       child: Padding(

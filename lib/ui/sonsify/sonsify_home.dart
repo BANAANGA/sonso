@@ -10,6 +10,7 @@ import '../home_page.dart';
 import '../music_page.dart';
 import '../more_sources.dart';
 import '../music_widgets.dart';
+import '../player_music.dart';
 import '../settings_page.dart';
 import 'player.dart';
 
@@ -139,17 +140,25 @@ class _SonsifyHomeState extends State<SonsifyHome> {
                   onPickRoom: _pickRoom,
                   onShowLibrary: () => setState(() => _tab = 2),
                 ),
-                _SearchTab(
+                SpeakerMusic(
                   controller: c,
                   group: _group,
-                  auth: widget.spotify,
-                  api: _api,
+                  otherwise: _SearchTab(
+                    controller: c,
+                    group: _group,
+                    auth: widget.spotify,
+                    api: _api,
+                  ),
                 ),
-                _LibraryTab(
+                SpeakerMusic(
                   controller: c,
                   group: _group,
-                  auth: widget.spotify,
-                  library: _library,
+                  otherwise: _LibraryTab(
+                    controller: c,
+                    group: _group,
+                    auth: widget.spotify,
+                    library: _library,
+                  ),
                 ),
               ],
             ),

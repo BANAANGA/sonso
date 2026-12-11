@@ -10,6 +10,7 @@ import '../home_page.dart';
 import '../music_page.dart';
 import '../music_sources.dart';
 import '../music_widgets.dart';
+import '../player_music.dart';
 import '../player_common.dart';
 import '../settings_page.dart';
 import '../sonsify/player.dart' show showRoomPicker;
@@ -861,29 +862,33 @@ class _SearchPage extends StatelessWidget {
     final s = session;
     return Scaffold(
       appBar: AppBar(title: const Text('Search')),
-      body: s == null
-          ? const Center(child: Text('Spotify is not available'))
-          : ListenableBuilder(
-              listenable: s.auth,
-              builder: (context, _) => Column(
-                children: [
-                  SpotifyLinkRow(controller: controller, group: group),
-                  Expanded(
-                    child: s.auth.loggedIn
-                        ? SpotifySearchView(
-                            controller: controller,
-                            group: group,
-                            api: s.api,
-                            autofocus: true,
-                          )
-                        : SpotifyConnectPrompt(
-                            auth: s.auth,
-                            message: 'Connect Spotify to search for music.',
-                          ),
-                  ),
-                ],
+      body: SpeakerMusic(
+        controller: controller,
+        group: group,
+        otherwise: s == null
+            ? const Center(child: Text('Spotify is not available'))
+            : ListenableBuilder(
+                listenable: s.auth,
+                builder: (context, _) => Column(
+                  children: [
+                    SpotifyLinkRow(controller: controller, group: group),
+                    Expanded(
+                      child: s.auth.loggedIn
+                          ? SpotifySearchView(
+                              controller: controller,
+                              group: group,
+                              api: s.api,
+                              autofocus: true,
+                            )
+                          : SpotifyConnectPrompt(
+                              auth: s.auth,
+                              message: 'Connect Spotify to search for music.',
+                            ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../spotify/spotify_api.dart';
 import '../spotify/spotify_auth.dart';
 import 'more_sources.dart';
 import 'music_widgets.dart';
+import 'player_music.dart';
 
 /// Pick something to play on [group]: Sonos Favorites or Spotify (search,
 /// playlists and albums).
@@ -35,6 +36,16 @@ class MusicPage extends StatelessWidget {
             api: spotifyApi,
           );
     final title = Text('Play on ${group.label}');
+    if (!controller.isSonos(group)) {
+      return Scaffold(
+        appBar: AppBar(title: title),
+        body: SpeakerMusic(
+          controller: controller,
+          group: () => group,
+          otherwise: const SizedBox.shrink(),
+        ),
+      );
+    }
     final fav = controller.showFavorites;
     return DefaultTabController(
       length: fav ? 6 : 5,

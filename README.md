@@ -149,10 +149,22 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
 - **Compatibility report** (Settings → About): read-only checks of every
   speaker, as a report you can copy and share. It has no IP or MAC addresses,
   serial numbers or room names. Useful for testing older speakers.
-- **Other brands (basic)**: Bluesound/BluOS and Yamaha MusicCast speakers
-  show up as rooms too, with now playing, play/pause, next/previous, volume
-  and mute. Starting music, queues, grouping and sound settings are Sonos
-  only. Untested on real hardware so far: reports are welcome.
+- **Other brands**: these speakers show up as rooms too, next to your Sonos.
+  None of this has been tested on real hardware yet: reports are welcome.
+
+  | | Works with BluOS (Bluesound, NAD...) | Bose SoundTouch | Yamaha MusicCast |
+  |---|---|---|---|
+  | Now playing, play/pause, skip, volume, mute | ✓ | ✓ | ✓ |
+  | Shuffle and repeat (Winamp theme) | ✓ | ✓ | |
+  | Grouping, within the brand | ✓ | ✓ | |
+  | Start music | Presets, inputs, and the library and streaming services set up on the player, with search | Presets and inputs | |
+  | Queue | ✓ | | |
+  | Sound settings | | Bass, where supported | |
+
+  Speakers of different brands can't play together in one group. Newer Bose
+  speakers (Home Speaker, Smart Soundbar) don't have an open local interface
+  and don't work. Spotify search, radio and spoken messages are for Sonos
+  rooms. Sonso is not affiliated with any of these companies.
 - **Colours**: change the accent and background colour in any theme.
 
 ## Themes

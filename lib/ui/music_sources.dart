@@ -7,6 +7,7 @@ import '../spotify/spotify_auth.dart';
 import 'music_page.dart';
 import 'more_sources.dart';
 import 'music_widgets.dart';
+import 'player_music.dart';
 
 /// Spotify API client plus the user's library, kept in step with the login.
 class SpotifySession {
@@ -99,7 +100,13 @@ class _MusicSourcesState extends State<MusicSources> {
   String _t(String s) => widget.uppercase ? s.toUpperCase() : s;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SpeakerMusic(
+    controller: widget.controller,
+    group: widget.group,
+    otherwise: Builder(builder: _sources),
+  );
+
+  Widget _sources(BuildContext context) {
     final theme = Theme.of(context);
     final open = _open;
     if (open == null) {

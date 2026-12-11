@@ -746,7 +746,7 @@ class _Main extends StatelessWidget {
                   w: 47,
                   h: 15,
                   lit: s.shuffle,
-                  onTap: controller.isSonos(group)
+                  onTap: controller.canShuffle(group)
                       ? () => controller.setPlayMode(group, shuffle: !s.shuffle)
                       : null,
                 ),
@@ -757,7 +757,7 @@ class _Main extends StatelessWidget {
                   w: 28,
                   h: 15,
                   lit: s.repeat,
-                  onTap: controller.isSonos(group)
+                  onTap: controller.canShuffle(group)
                       ? () => controller.setPlayMode(group, repeat: !s.repeat)
                       : null,
                 ),

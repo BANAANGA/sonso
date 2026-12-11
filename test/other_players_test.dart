@@ -74,8 +74,8 @@ void main() {
     await blu.setMute(true);
     expect(seen, [
       'http://10.0.0.5:11000/Pause',
-      'http://10.0.0.5:11000/Volume?level=40',
-      'http://10.0.0.5:11000/Volume?mute=1',
+      'http://10.0.0.5:11000/Volume?level=40&tell_slaves=0',
+      'http://10.0.0.5:11000/Volume?mute=1&tell_slaves=0',
     ]);
     seen.clear();
     final yam = MusicCastPlayer('10.0.0.6', 'Office', client);
@@ -124,10 +124,10 @@ void main() {
     c.nudgeVolume(1); // 35 + 3
     expect(c.stateOf(g).volumes[g.coordinatorUuid], 38);
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(seen, contains('/Volumelevel=38'));
+    expect(seen, contains('/Volumelevel=38&tell_slaves=0'));
     expect(c.groupMuted(g), isFalse);
     await c.toggleMuteGroup(g);
     expect(c.groupMuted(g), isTrue);
-    expect(seen, contains('/Volumemute=1'));
+    expect(seen, contains('/Volumemute=1&tell_slaves=0'));
   });
 }

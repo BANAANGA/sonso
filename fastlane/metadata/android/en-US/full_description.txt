@@ -9,7 +9,7 @@ Sonso is not a replacement for the Sonos app. It cannot set up speakers, join th
 • Bass, treble and loudness; soundbar and sub settings
 • Spotify playlists, albums and search (you add your own free Spotify Client ID), shared Spotify links, internet radio, Sonos playlists and your music library
 • Say a message: the speakers read your text out loud
-• Basic support for Bluesound (BluOS) and Yamaha MusicCast speakers
+• Also works with BluOS (Bluesound, NAD), Bose SoundTouch and, more basically, Yamaha MusicCast speakers
 • Use the phone's volume buttons for the speakers while the app is open
 • Eight interfaces: Sonso, Modern, S2, Classic, Sonsify, Orbit, Nerd and Winamp, with your own colours
 

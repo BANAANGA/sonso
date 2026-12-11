@@ -1,0 +1,3 @@
+Other brands:
+• BluOS (Bluesound, NAD): found automatically, queue, shuffle, presets, inputs, browsing and searching your services, and grouping
+• New: Bose SoundTouch speakers, with presets, inputs, bass and grouping

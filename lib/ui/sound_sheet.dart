@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../sonos/models.dart';
+import '../sonos/other_players.dart';
 import '../sonos/sonos_controller.dart';
 
 /// Bass, treble and loudness for a group (one set of controls for the whole
@@ -11,6 +12,14 @@ Future<void> showSoundSheet(
   SonosController controller,
   SonosGroup group,
 ) {
+  if (!controller.isSonos(group)) {
+    return showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _OtherSoundSheet(controller: controller, group: group),
+    );
+  }
   controller.loadEq(group.members);
   controller.loadExtras(group.members);
   return showModalBottomSheet(
@@ -23,6 +32,82 @@ Future<void> showSoundSheet(
           _SoundSheet(controller: controller, group: group),
     ),
   );
+}
+
+/// Sound settings of other brands: the bass, on speakers that have it.
+class _OtherSoundSheet extends StatefulWidget {
+  const _OtherSoundSheet({required this.controller, required this.group});
+  final SonosController controller;
+  final SonosGroup group;
+
+  @override
+  State<_OtherSoundSheet> createState() => _OtherSoundSheetState();
+}
+
+class _OtherSoundSheetState extends State<_OtherSoundSheet> {
+  Map<SonosSpeaker, BassRange?>? _bass;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final members = widget.group.members;
+    final found = await Future.wait(members.map(widget.controller.otherBass));
+    if (mounted) setState(() => _bass = Map.fromIterables(members, found));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bass = _bass;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Sound · ${widget.group.label}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            if (bass == null)
+              const Center(child: CircularProgressIndicator())
+            else if (bass.values.nonNulls.isEmpty)
+              Text(
+                'Sonso cannot change the sound of this speaker. Use the '
+                '${widget.group.coordinator.brand.label} app.',
+              )
+            else
+              for (final MapEntry(key: sp, value: b) in bass.entries)
+                if (b != null) ...[
+                  Text('${sp.name}: bass ${b.value}'),
+                  Slider(
+                    value: b.value.toDouble(),
+                    min: b.min.toDouble(),
+                    max: b.max.toDouble(),
+                    divisions: b.max - b.min,
+                    label: '${b.value}',
+                    onChanged: (v) {
+                      setState(
+                        () => bass[sp] = (
+                          value: v.round(),
+                          min: b.min,
+                          max: b.max,
+                        ),
+                      );
+                      widget.controller.setOtherBass(sp, v.round());
+                    },
+                  ),
+                ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SoundSheet extends StatelessWidget {

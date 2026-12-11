@@ -69,6 +69,7 @@ class TrackInfo {
     this.queueNumber,
     this.position,
     this.duration,
+    this.skippable = true,
   });
   final String title;
   final String artist;
@@ -83,6 +84,9 @@ class TrackInfo {
   final Duration? position;
   final Duration? duration;
 
+  /// False for streams without tracks, like most radio stations.
+  final bool skippable;
+
   TrackInfo withTiming({
     int? queueNumber,
     Duration? position,
@@ -96,10 +100,11 @@ class TrackInfo {
     queueNumber: queueNumber ?? this.queueNumber,
     position: position,
     duration: duration,
+    skippable: skippable,
   );
 
   /// TV and line-in have no tracks to skip.
-  bool get canSkip => kind == TrackKind.music;
+  bool get canSkip => skippable && kind == TrackKind.music;
 }
 
 /// Live state for one group, refreshed by polling.
