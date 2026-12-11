@@ -67,6 +67,8 @@ class TrackInfo {
     this.artUrl,
     this.kind = TrackKind.music,
     this.queueNumber,
+    this.position,
+    this.duration,
   });
   final String title;
   final String artist;
@@ -77,6 +79,25 @@ class TrackInfo {
   /// Position in the queue (1-based) while the queue plays.
   final int? queueNumber;
 
+  /// How far into the track, and how long it is. Null for radio, TV...
+  final Duration? position;
+  final Duration? duration;
+
+  TrackInfo withTiming({
+    int? queueNumber,
+    Duration? position,
+    Duration? duration,
+  }) => TrackInfo(
+    title: title,
+    artist: artist,
+    album: album,
+    artUrl: artUrl,
+    kind: kind,
+    queueNumber: queueNumber ?? this.queueNumber,
+    position: position,
+    duration: duration,
+  );
+
   /// TV and line-in have no tracks to skip.
   bool get canSkip => kind == TrackKind.music;
 }
@@ -86,6 +107,8 @@ class GroupState {
   PlayState playState = PlayState.stopped;
   TrackInfo? track;
   int groupVolume = 0;
+  bool shuffle = false;
+  bool repeat = false;
   final Map<String, int> volumes = {}; // by speaker uuid
   final Map<String, bool> muted = {}; // by speaker uuid
 }

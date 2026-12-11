@@ -6,10 +6,13 @@ set -euo pipefail
 REPO="BANAANGA/sonso"
 APP_DIR="$HOME/.local/share/sonso"
 BIN="$HOME/.local/bin/sonso"
-DESKTOP="$HOME/.local/share/applications/sonso.desktop"
+# Named after the window's application id, so the desktop shows this icon
+# on the window title bar and in the task bar.
+DESKTOP="$HOME/.local/share/applications/net.sonso.sonso.desktop"
+OLD_DESKTOP="$HOME/.local/share/applications/sonso.desktop"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
-  rm -rf "$APP_DIR/lib" "$APP_DIR/data" "$APP_DIR/sonso" "$BIN" "$DESKTOP"
+  rm -rf "$APP_DIR/lib" "$APP_DIR/data" "$APP_DIR/sonso" "$BIN" "$DESKTOP" "$OLD_DESKTOP"
   rmdir "$APP_DIR" 2>/dev/null || echo "Your Sonso settings were kept in $APP_DIR."
   echo "Sonso removed."
   exit 0
@@ -41,6 +44,7 @@ mkdir -p "$APP_DIR" "$(dirname "$BIN")" "$(dirname "$DESKTOP")"
 tar -xzf "$tmp/sonso.tar.gz" -C "$APP_DIR"
 ln -sf "$APP_DIR/sonso" "$BIN"
 
+rm -f "$OLD_DESKTOP"
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application

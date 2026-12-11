@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -12,17 +13,31 @@ import '../music_sources.dart';
 import '../player_common.dart';
 import '../settings_page.dart';
 
+// The classic Winamp 2 look: a small dark-steel main window with a green LED
+// clock and title, a spectrum, sliders and little transport buttons; an
+// equalizer with ten bars; and a playlist with green text on black.
+
 const _led = TextStyle(
   fontFamily: 'monospace',
   fontFamilyFallback: ['Consolas', 'DejaVu Sans Mono', 'Courier New'],
-  fontSize: 13,
-  height: 1.2,
+  fontSize: 10,
+  height: 1.1,
   fontWeight: FontWeight.bold,
 );
 
-/// The Winamp interface: small metal windows with a green LED display, a
-/// spectrum, round transport buttons, a room list and a playlist editor.
-/// The spectrum is decoration: it moves while music plays.
+const _body = Color(0xFF2A2C3E);
+const _edgeLight = Color(0xFF6F7390);
+const _edgeDark = Color(0xFF0C0D14);
+const _green = Color(0xFF00E000);
+const _designWidth = 275.0;
+
+String _mmss(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// The Winamp interface. The spectrum is decoration: it moves while music
+/// plays. Everything else is real: time, seek, shuffle, repeat, volume, the
+/// ten bars (the low four set the bass, the high four the treble) and the
+/// playlist.
 class WinampHome extends StatefulWidget {
   const WinampHome({
     super.key,
@@ -48,6 +63,14 @@ class _WinampHomeState extends State<WinampHome>
     duration: const Duration(seconds: 12),
   );
   SpotifySession? _session;
+  Timer? _clock;
+  bool _showEq = true;
+  bool _showList = true;
+  String? _eqLoadedFor;
+
+  // The clock between polls: remember when the position was last read.
+  TrackInfo? _lastTrack;
+  DateTime _positionAt = DateTime.now();
 
   SonosController get c => widget.controller;
 
@@ -58,6 +81,9 @@ class _WinampHomeState extends State<WinampHome>
     if (auth != null) _session = SpotifySession(auth, api: widget.spotifyApi);
     c.addListener(_sync);
     _sync();
+    _clock = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _sync() {
@@ -68,15 +94,33 @@ class _WinampHomeState extends State<WinampHome>
     } else if (!playing && _anim.isAnimating) {
       _anim.stop();
     }
+    final track = g == null ? null : c.stateOf(g).track;
+    if (!identical(track, _lastTrack)) {
+      _lastTrack = track;
+      _positionAt = DateTime.now();
+    }
   }
 
   @override
   void dispose() {
     c.removeListener(_sync);
+    _clock?.cancel();
     _anim.dispose();
     _session?.dispose();
     _active.dispose();
     super.dispose();
+  }
+
+  Duration? _position(SonosGroup g) {
+    final t = c.stateOf(g).track;
+    final p = t?.position;
+    if (p == null) return null;
+    final moved = isPlaying(c.stateOf(g))
+        ? DateTime.now().difference(_positionAt)
+        : Duration.zero;
+    final now = p + moved;
+    final d = t!.duration;
+    return d != null && now > d ? d : now;
   }
 
   void _music(SonosGroup g) => showModalBottomSheet<void>(
@@ -104,52 +148,75 @@ class _WinampHomeState extends State<WinampHome>
     ),
   );
 
+  /// Scales a window designed at 275 px wide up to the screen.
+  Widget _scaled(Widget w, double height) => FittedBox(
+    fit: BoxFit.fitWidth,
+    child: SizedBox(width: _designWidth, height: height, child: w),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([c, _active]),
       builder: (context, _) {
         final g = _active.resolve(c);
+        if (g != null && _eqLoadedFor != g.coordinatorUuid && c.isSonos(g)) {
+          _eqLoadedFor = g.coordinatorUuid;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) c.loadEq(g.members);
+          });
+        }
         return Scaffold(
+          backgroundColor: Colors.black,
           body: SafeArea(
             child: g == null
                 ? NoSpeakersView(controller: c)
                 : Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460),
+                      constraints: const BoxConstraints(maxWidth: 560),
                       child: ListView(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         children: [
-                          _Window(
-                            title: 'SONSO',
-                            child: _Player(
+                          _scaled(
+                            _Main(
                               controller: c,
                               group: g,
                               anim: _anim,
+                              position: _position(g),
+                              eqOn: _showEq,
+                              listOn: _showList,
+                              onEq: () => setState(() => _showEq = !_showEq),
+                              onList: () =>
+                                  setState(() => _showList = !_showList),
                               onMusic: () => _music(g),
                               onSettings: widget.settings == null
                                   ? null
                                   : _settings,
                             ),
+                            116,
                           ),
-                          const SizedBox(height: 6),
-                          _Window(
-                            title: 'ROOMS',
-                            child: _Rooms(
-                              controller: c,
-                              active: g,
-                              onSelect: (r) =>
-                                  _active.value = r.coordinatorUuid,
+                          if (_showEq)
+                            _scaled(_Equalizer(controller: c, group: g), 116),
+                          if (c.groups.length > 1)
+                            _scaled(
+                              _Rooms(
+                                controller: c,
+                                active: g,
+                                onSelect: (r) =>
+                                    _active.value = r.coordinatorUuid,
+                              ),
+                              28.0 + 14 * c.groups.length,
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          _Window(
-                            title: 'PLAYLIST EDITOR',
-                            child: SizedBox(
-                              height: 240,
-                              child: _Playlist(controller: c, group: g),
+                          if (_showList)
+                            _scaled(
+                              _Playlist(
+                                controller: c,
+                                group: g,
+                                onAdd: () => _music(g),
+                                position: _position(g),
+                              ),
+                              232,
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -161,335 +228,639 @@ class _WinampHomeState extends State<WinampHome>
   }
 }
 
-const _metal = Color(0xFF3A3C4C);
-const _metalLight = Color(0xFF5E6076);
-const _metalDark = Color(0xFF15161E);
+// ---------------- Window chrome ----------------
 
-/// A window with a bevelled frame and a striped title bar.
-class _Window extends StatelessWidget {
-  const _Window({required this.title, required this.child});
+BoxDecoration _frame() => const BoxDecoration(
+  color: _body,
+  border: Border(
+    top: BorderSide(color: _edgeLight, width: 1),
+    left: BorderSide(color: _edgeLight, width: 1),
+    bottom: BorderSide(color: _edgeDark, width: 1),
+    right: BorderSide(color: _edgeDark, width: 1),
+  ),
+);
+
+/// The blue striped title bar.
+class _TitleBar extends StatelessWidget {
+  const _TitleBar(this.title);
   final String title;
-  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _metal,
-        border: const Border(
-          top: BorderSide(color: _metalLight, width: 2),
-          left: BorderSide(color: _metalLight, width: 2),
-          bottom: BorderSide(color: _metalDark, width: 2),
-          right: BorderSide(color: _metalDark, width: 2),
+    Widget stripes() => Expanded(
+      child: Container(
+        height: 6,
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: const BoxDecoration(
+          border: Border.symmetric(
+            horizontal: BorderSide(color: Color(0xFF8C93C8), width: 1),
+          ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    );
+    return Container(
+      height: 14,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF3C4A86), Color(0xFF1C2350)],
+        ),
+      ),
+      child: Row(
         children: [
-          Container(
-            height: 16,
-            margin: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF7A5C1E), Color(0xFF3A2C10)],
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              '===  $title  ===',
-              style: const TextStyle(
-                color: Color(0xFFE8D9A8),
-                fontSize: 10,
-                letterSpacing: 2,
-                fontWeight: FontWeight.bold,
-              ),
+          stripes(),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFFD8DCF8),
+              fontSize: 8.5,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.8,
             ),
           ),
-          Padding(padding: const EdgeInsets.all(6), child: child),
+          stripes(),
         ],
       ),
     );
   }
 }
 
-/// The black LED panel look.
-Widget _display({required Widget child, double? height}) => Container(
-  height: height,
-  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+Widget _lcd({required Widget child, EdgeInsets? padding}) => Container(
+  padding: padding ?? const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
   decoration: const BoxDecoration(
     color: Colors.black,
     border: Border(
-      top: BorderSide(color: _metalDark, width: 2),
-      left: BorderSide(color: _metalDark, width: 2),
-      bottom: BorderSide(color: _metalLight, width: 2),
-      right: BorderSide(color: _metalLight, width: 2),
+      top: BorderSide(color: _edgeDark, width: 1),
+      left: BorderSide(color: _edgeDark, width: 1),
+      bottom: BorderSide(color: _edgeLight, width: 1),
+      right: BorderSide(color: _edgeLight, width: 1),
     ),
   ),
   child: child,
 );
 
-class _Player extends StatelessWidget {
-  const _Player({
+/// A small metal button.
+class _Key extends StatelessWidget {
+  const _Key({
+    this.icon,
+    this.label,
+    required this.onTap,
+    this.w = 23,
+    this.h = 18,
+    this.lit = false,
+    this.tooltip,
+  });
+  final IconData? icon;
+  final String? label;
+  final VoidCallback? onTap;
+  final double w;
+  final double h;
+  final bool lit;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = lit ? _green : const Color(0xFFD4D6E8);
+    final key = GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: w,
+        height: h,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF5A5E7C), Color(0xFF30334A)],
+          ),
+          border: Border(
+            top: BorderSide(color: Color(0xFF9296B4)),
+            left: BorderSide(color: Color(0xFF9296B4)),
+            bottom: BorderSide(color: _edgeDark),
+            right: BorderSide(color: _edgeDark),
+          ),
+        ),
+        child: icon != null
+            ? Icon(icon, size: h - 6, color: fg)
+            : Text(
+                label!,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+      ),
+    );
+    return tooltip == null ? key : Tooltip(message: tooltip!, child: key);
+  }
+}
+
+/// A slider drawn like Winamp's: a groove and a small grey or orange block.
+class _WSlider extends StatelessWidget {
+  const _WSlider({
+    required this.value,
+    required this.onChanged,
+    this.onEnd,
+    this.vertical = false,
+    this.rainbow = false,
+    this.thumbColor = const Color(0xFFC8CAD8),
+    this.thumbSize,
+    this.enabled = true,
+  });
+
+  /// 0 to 1. For vertical sliders 1 is the top.
+  final double value;
+  final ValueChanged<double> onChanged;
+  final VoidCallback? onEnd;
+  final bool vertical;
+  final bool rainbow;
+  final Color thumbColor;
+  final Size? thumbSize;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final len = vertical ? box.maxHeight : box.maxWidth;
+        void at(Offset p) {
+          final t = vertical ? 1 - p.dy / len : p.dx / len;
+          onChanged(t.clamp(0.0, 1.0));
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (d) => at(d.localPosition) : null,
+          onPanUpdate: enabled ? (d) => at(d.localPosition) : null,
+          onPanEnd: enabled ? (_) => onEnd?.call() : null,
+          onTapUp: enabled ? (_) => onEnd?.call() : null,
+          child: CustomPaint(
+            size: Size(box.maxWidth, box.maxHeight),
+            painter: _SliderPainter(
+              value.clamp(0, 1),
+              vertical,
+              rainbow,
+              thumbColor,
+              thumbSize ?? (vertical ? const Size(11, 6) : const Size(10, 9)),
+              enabled,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SliderPainter extends CustomPainter {
+  _SliderPainter(
+    this.v,
+    this.vertical,
+    this.rainbow,
+    this.thumb,
+    this.thumbSize,
+    this.enabled,
+  );
+  final double v;
+  final bool vertical;
+  final bool rainbow;
+  final Color thumb;
+  final Size thumbSize;
+  final bool enabled;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final groove = vertical
+        ? Rect.fromCenter(
+            center: size.center(Offset.zero),
+            width: 4,
+            height: size.height,
+          )
+        : Rect.fromCenter(
+            center: size.center(Offset.zero),
+            width: size.width,
+            height: 4,
+          );
+    final paint = Paint();
+    if (rainbow) {
+      paint.shader = LinearGradient(
+        begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
+        end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
+        colors: vertical
+            ? const [Color(0xFFE03030), Color(0xFFE0D030), Color(0xFF00C000)]
+            : const [Color(0xFF00C000), Color(0xFFE0D030), Color(0xFFE03030)],
+      ).createShader(groove);
+    } else {
+      paint.color = Colors.black;
+    }
+    canvas.drawRect(groove, paint);
+    final c = vertical
+        ? Offset(
+            size.width / 2,
+            thumbSize.height / 2 + (1 - v) * (size.height - thumbSize.height),
+          )
+        : Offset(
+            thumbSize.width / 2 + v * (size.width - thumbSize.width),
+            size.height / 2,
+          );
+    final r = Rect.fromCenter(
+      center: c,
+      width: thumbSize.width,
+      height: thumbSize.height,
+    );
+    canvas.drawRect(
+      r,
+      Paint()..color = enabled ? thumb : const Color(0xFF666878),
+    );
+    canvas.drawRect(
+      r,
+      Paint()
+        ..color = _edgeDark
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SliderPainter old) =>
+      old.v != v || old.thumb != thumb || old.enabled != enabled;
+}
+
+// ---------------- Main window ----------------
+
+class _Main extends StatelessWidget {
+  const _Main({
     required this.controller,
     required this.group,
     required this.anim,
+    required this.position,
+    required this.eqOn,
+    required this.listOn,
+    required this.onEq,
+    required this.onList,
     required this.onMusic,
     this.onSettings,
   });
   final SonosController controller;
   final SonosGroup group;
   final Animation<double> anim;
+  final Duration? position;
+  final bool eqOn;
+  final bool listOn;
+  final VoidCallback onEq;
+  final VoidCallback onList;
   final VoidCallback onMusic;
   final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
     final s = controller.stateOf(group);
     final playing = isPlaying(s);
     final t = s.track;
-    final line = [
-      if (t != null && t.artist.isNotEmpty) t.artist,
-      trackTitle(t),
-    ].join(' - ');
+    final duration = t?.duration;
     final num = t?.queueNumber;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            _display(
-              height: 56,
-              child: SizedBox(
-                width: 84,
-                child: _Spectrum(anim: anim, playing: playing, color: green),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: _display(
-                height: 56,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final line = [
+      if (num != null) '$num.',
+      if (t != null && t.artist.isNotEmpty) '${t.artist} -',
+      trackTitle(t),
+      if (duration != null) '(${_mmss(duration)})',
+    ].join(' ');
+    final single = group.members.length == 1;
+    final vol = single
+        ? (s.volumes[group.coordinator.uuid] ?? s.groupVolume)
+        : s.groupVolume;
+    final ready = t?.kind == TrackKind.music && duration != null;
+    final frac = ready && duration.inSeconds > 0 && position != null
+        ? position!.inSeconds / duration.inSeconds
+        : 0.0;
+    final state = playing
+        ? 'PLAYING'
+        : s.playState == PlayState.paused
+        ? 'PAUSED'
+        : 'STOPPED';
+
+    return Container(
+      decoration: _frame(),
+      child: Column(
+        children: [
+          const _TitleBar('WINAMP'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
                   children: [
-                    _Marquee(
-                      text: '${num != null ? '$num. ' : ''}$line  ***  ',
-                      color: green,
-                      animate: playing,
-                      anim: anim,
+                    _lcd(
+                      child: SizedBox(
+                        width: 70,
+                        height: 24,
+                        child: Center(
+                          child: Text(
+                            position == null ? '-:--' : _mmss(position!),
+                            style: _led.copyWith(
+                              color: _green,
+                              fontSize: 22,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    const Spacer(),
-                    Text(
-                      '${playing
-                          ? 'PLAY'
-                          : s.playState == PlayState.paused
-                          ? 'PAUSE'
-                          : 'STOP'}'
-                      '  ${group.label.toUpperCase()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _led.copyWith(color: green, fontSize: 11),
+                    const SizedBox(height: 4),
+                    _lcd(
+                      padding: const EdgeInsets.all(1),
+                      child: SizedBox(
+                        width: 74,
+                        height: 14,
+                        child: _Spectrum(anim: anim, playing: playing),
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            _Btn(
-              icon: Icons.skip_previous,
-              label: 'Previous',
-              onTap: () => controller.previous(group),
-            ),
-            _Btn(
-              icon: playing ? Icons.pause : Icons.play_arrow,
-              label: playing ? 'Pause' : 'Play',
-              onTap: () => controller.togglePlay(group),
-            ),
-            _Btn(
-              icon: Icons.skip_next,
-              label: 'Next',
-              onTap: () => controller.next(group),
-            ),
-            const Spacer(),
-            _TextBtn(label: 'OPEN', onTap: onMusic),
-            if (onSettings != null) ...[
-              const SizedBox(width: 4),
-              _TextBtn(label: 'SET', onTap: onSettings!),
-            ],
-          ],
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Text('VOL', style: _led.copyWith(color: green, fontSize: 11)),
-            Expanded(
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 6,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 7,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _lcd(
+                        child: SizedBox(
+                          height: 12,
+                          child: _Marquee(
+                            text: '$line  ***  ',
+                            animate: playing,
+                            anim: anim,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          _lcd(
+                            child: SizedBox(
+                              width: 52,
+                              child: Text(
+                                state,
+                                style: _led.copyWith(
+                                  color: _green,
+                                  fontSize: 8,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: _lcd(
+                              child: Text(
+                                group.label.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _led.copyWith(
+                                  color: _green,
+                                  fontSize: 8,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      SizedBox(
+                        height: 11,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _WSlider(
+                                value: vol / 100,
+                                rainbow: true,
+                                onChanged: (v) {
+                                  final n = (v * 100).round();
+                                  single
+                                      ? controller.setSpeakerVolume(
+                                          group,
+                                          group.coordinator,
+                                          n,
+                                        )
+                                      : controller.setGroupVolume(group, n);
+                                },
+                                onEnd: null,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            _Key(
+                              label: 'EQ',
+                              w: 23,
+                              h: 12,
+                              lit: eqOn,
+                              onTap: onEq,
+                              tooltip: 'Equalizer',
+                            ),
+                            const SizedBox(width: 2),
+                            _Key(
+                              label: 'PL',
+                              w: 23,
+                              h: 12,
+                              lit: listOn,
+                              onTap: onList,
+                              tooltip: 'Playlist',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  activeTrackColor: green,
-                  inactiveTrackColor: Colors.black,
-                  thumbColor: const Color(0xFFD0D0DC),
-                  overlayShape: SliderComponentShape.noOverlay,
                 ),
-                child: _volume(),
-              ),
+              ],
             ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _volume() {
-    final s = controller.stateOf(group);
-    final single = group.members.length == 1;
-    final solo = group.coordinator;
-    final value = single
-        ? (s.volumes[solo.uuid] ?? s.groupVolume)
-        : s.groupVolume;
-    return Slider(
-      value: value.clamp(0, 100).toDouble(),
-      max: 100,
-      onChangeStart: single
-          ? null
-          : (_) => controller.beginGroupVolumeChange(group),
-      onChanged: (v) => single
-          ? controller.setSpeakerVolume(group, solo, v.round())
-          : controller.setGroupVolume(group, v.round()),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+            child: SizedBox(
+              height: 10,
+              child:
+                  _WSlider(
+                    value: frac.clamp(0.0, 1.0),
+                    thumbColor: const Color(0xFFE0A030),
+                    thumbSize: const Size(28, 9),
+                    enabled: ready,
+                    onChanged: (v) {},
+                    onEnd: null,
+                  ).withSeek(
+                    enabled: ready,
+                    duration: duration,
+                    onSeek: (d) => controller.seek(group, d),
+                    value: frac,
+                  ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
+            child: Row(
+              children: [
+                _Key(
+                  icon: Icons.skip_previous,
+                  tooltip: 'Previous',
+                  onTap: () => controller.previous(group),
+                ),
+                _Key(
+                  icon: Icons.play_arrow,
+                  tooltip: 'Play',
+                  onTap: playing ? null : () => controller.togglePlay(group),
+                ),
+                _Key(
+                  icon: Icons.pause,
+                  tooltip: 'Pause',
+                  onTap: playing ? () => controller.togglePlay(group) : null,
+                ),
+                _Key(
+                  icon: Icons.stop,
+                  tooltip: 'Stop',
+                  onTap: playing ? () => controller.togglePlay(group) : null,
+                ),
+                _Key(
+                  icon: Icons.skip_next,
+                  tooltip: 'Next',
+                  onTap: () => controller.next(group),
+                ),
+                const SizedBox(width: 4),
+                _Key(
+                  icon: Icons.eject,
+                  tooltip: 'Open music',
+                  w: 22,
+                  onTap: onMusic,
+                ),
+                const SizedBox(width: 6),
+                _Key(
+                  label: 'SHUFFLE',
+                  w: 47,
+                  h: 15,
+                  lit: s.shuffle,
+                  onTap: controller.isSonos(group)
+                      ? () => controller.setPlayMode(group, shuffle: !s.shuffle)
+                      : null,
+                ),
+                const SizedBox(width: 2),
+                _Key(
+                  icon: Icons.repeat,
+                  tooltip: 'Repeat',
+                  w: 28,
+                  h: 15,
+                  lit: s.repeat,
+                  onTap: controller.isSonos(group)
+                      ? () => controller.setPlayMode(group, repeat: !s.repeat)
+                      : null,
+                ),
+                const Spacer(),
+                if (onSettings != null)
+                  _Key(
+                    icon: Icons.settings,
+                    tooltip: 'Settings',
+                    w: 20,
+                    h: 15,
+                    onTap: onSettings,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _Btn extends StatelessWidget {
-  const _Btn({required this.icon, required this.label, required this.onTap});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 4),
-    child: Tooltip(
-      message: label,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 30,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF8A8CA0), Color(0xFF50526A)],
-            ),
-            border: Border(
-              top: BorderSide(color: Color(0xFFB4B6C8)),
-              left: BorderSide(color: Color(0xFFB4B6C8)),
-              bottom: BorderSide(color: _metalDark, width: 2),
-              right: BorderSide(color: _metalDark, width: 2),
-            ),
-          ),
-          child: Icon(icon, size: 20, color: const Color(0xFF101018)),
-        ),
-      ),
-    ),
+extension on _WSlider {
+  /// The seek bar only reports a position when the finger lifts.
+  Widget withSeek({
+    required bool enabled,
+    required Duration? duration,
+    required ValueChanged<Duration> onSeek,
+    required double value,
+  }) => _SeekBar(
+    enabled: enabled,
+    duration: duration,
+    onSeek: onSeek,
+    value: value,
   );
 }
 
-class _TextBtn extends StatelessWidget {
-  const _TextBtn({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({
+    required this.enabled,
+    required this.duration,
+    required this.onSeek,
+    required this.value,
+  });
+  final bool enabled;
+  final Duration? duration;
+  final ValueChanged<Duration> onSeek;
+  final double value;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: Color(0xFF50526A),
-        border: Border(
-          top: BorderSide(color: Color(0xFFB4B6C8)),
-          left: BorderSide(color: Color(0xFFB4B6C8)),
-          bottom: BorderSide(color: _metalDark, width: 2),
-          right: BorderSide(color: _metalDark, width: 2),
-        ),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFFE8E8F0),
-        ),
-      ),
-    ),
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) => _WSlider(
+    value: _drag ?? widget.value,
+    thumbColor: const Color(0xFFE0A030),
+    thumbSize: const Size(28, 9),
+    enabled: widget.enabled,
+    onChanged: (v) => setState(() => _drag = v),
+    onEnd: () {
+      final v = _drag;
+      final d = widget.duration;
+      setState(() => _drag = null);
+      if (v != null && d != null) {
+        widget.onSeek(Duration(seconds: (v * d.inSeconds).round()));
+      }
+    },
   );
 }
 
 /// Bars that dance while music plays.
 class _Spectrum extends StatelessWidget {
-  const _Spectrum({
-    required this.anim,
-    required this.playing,
-    required this.color,
-  });
+  const _Spectrum({required this.anim, required this.playing});
   final Animation<double> anim;
   final bool playing;
-  final Color color;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: anim,
     builder: (context, _) =>
-        CustomPaint(painter: _SpectrumPainter(anim.value, playing, color)),
+        CustomPaint(painter: _SpectrumPainter(anim.value, playing)),
   );
 }
 
 class _SpectrumPainter extends CustomPainter {
-  _SpectrumPainter(this.t, this.playing, this.color);
+  _SpectrumPainter(this.t, this.playing);
   final double t;
   final bool playing;
-  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const bars = 14;
+    const bars = 19;
     final w = size.width / bars;
     for (var i = 0; i < bars; i++) {
       final h = playing
-          ? (0.15 +
-                    0.85 *
+          ? (0.1 +
+                    0.9 *
                         (0.5 + 0.5 * sin(t * 2 * pi * (3 + i % 4) + i * 1.7))) *
                 size.height
-          : 2.0;
-      // Classic look: green low, yellow, then red at the top.
-      final seg = (h / 4).floor();
+          : 1.0;
+      final seg = max(1, (h / 2).floor());
       for (var s = 0; s < seg; s++) {
-        final f = s * 4 / size.height;
+        final f = s * 2 / size.height;
         final c = f > 0.8
             ? const Color(0xFFE03030)
-            : f > 0.55
+            : f > 0.5
             ? const Color(0xFFE0D030)
-            : color;
+            : _green;
         canvas.drawRect(
-          Rect.fromLTWH(i * w + 1, size.height - (s + 1) * 4, w - 2, 3),
+          Rect.fromLTWH(i * w, size.height - (s + 1) * 2, w - 1, 1.5),
           Paint()..color = c,
-        );
-      }
-      if (seg == 0) {
-        canvas.drawRect(
-          Rect.fromLTWH(i * w + 1, size.height - 2, w - 2, 2),
-          Paint()..color = color.withValues(alpha: 0.5),
         );
       }
     }
@@ -497,67 +868,197 @@ class _SpectrumPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpectrumPainter old) =>
-      old.t != t || old.playing != playing || old.color != color;
+      old.t != t || old.playing != playing;
 }
 
 /// The LED title that scrolls while playing, and sits still otherwise.
 class _Marquee extends StatelessWidget {
   const _Marquee({
     required this.text,
-    required this.color,
     required this.animate,
     required this.anim,
   });
   final String text;
-  final Color color;
   final bool animate;
   final Animation<double> anim;
 
   @override
   Widget build(BuildContext context) {
-    final style = _led.copyWith(color: color);
-    return SizedBox(
-      height: 18,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
+    final style = _led.copyWith(color: _green, fontSize: 9.5);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: 1,
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final w = painter.width;
+        if (!animate || w <= box.maxWidth) {
+          return Text(
+            text,
             maxLines: 1,
-            textDirection: TextDirection.ltr,
-          )..layout();
-          final w = painter.width;
-          if (!animate || w <= box.maxWidth) {
-            return Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              style: style,
-            );
-          }
-          return ClipRect(
-            child: AnimatedBuilder(
-              animation: anim,
-              builder: (context, _) {
-                final dx = -((anim.value * 6) % 1) * w;
-                return Stack(
-                  clipBehavior: Clip.hardEdge,
-                  children: [
-                    for (final off in [0.0, w])
-                      Positioned(
-                        left: dx + off,
-                        top: 0,
-                        child: Text(text, softWrap: false, style: style),
-                      ),
-                  ],
-                );
-              },
-            ),
+            overflow: TextOverflow.clip,
+            style: style,
           );
-        },
+        }
+        return ClipRect(
+          child: AnimatedBuilder(
+            animation: anim,
+            builder: (context, _) {
+              final dx = -((anim.value * 6) % 1) * w;
+              return Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  for (final off in [0.0, w])
+                    Positioned(
+                      left: dx + off,
+                      top: 0,
+                      child: Text(text, softWrap: false, style: style),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------- Equalizer ----------------
+
+class _Equalizer extends StatelessWidget {
+  const _Equalizer({required this.controller, required this.group});
+  final SonosController controller;
+  final SonosGroup group;
+
+  static const _labels = [
+    '70',
+    '180',
+    '320',
+    '600',
+    '1K',
+    '3K',
+    '6K',
+    '12K',
+    '14K',
+    '16K',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final eq =
+        controller.eq[group.coordinatorUuid] ??
+        group.members
+            .map((m) => controller.eq[m.uuid])
+            .whereType<SpeakerEq>()
+            .firstOrNull;
+    final enabled = eq != null && controller.isSonos(group);
+
+    Widget band(int i) {
+      // 0-3 follow the bass, 6-9 the treble; the two in the middle rest.
+      final isBass = i < 4;
+      final isTreble = i > 5;
+      final live = enabled && (isBass || isTreble);
+      final v = eq == null
+          ? 0
+          : isBass
+          ? eq.bass
+          : isTreble
+          ? eq.treble
+          : 0;
+      return Expanded(
+        child: Column(
+          children: [
+            Expanded(
+              child: _WSlider(
+                vertical: true,
+                rainbow: true,
+                enabled: live,
+                value: (v + 10) / 20,
+                onChanged: (x) {
+                  final n = (x * 20 - 10).round();
+                  isBass
+                      ? controller.setGroupBass(group, n)
+                      : controller.setGroupTreble(group, n);
+                },
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              _labels[i],
+              style: const TextStyle(color: Color(0xFFB8BCD8), fontSize: 6.5),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      decoration: _frame(),
+      child: Column(
+        children: [
+          const _TitleBar('WINAMP EQUALIZER'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 5, 6, 4),
+            child: SizedBox(
+              height: 88,
+              child: Row(
+                children: [
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      _Key(
+                        label: 'LOUD',
+                        w: 32,
+                        h: 14,
+                        lit: eq?.loudness == true,
+                        tooltip: 'Loudness',
+                        onTap: enabled
+                            ? () => controller.setGroupLoudness(
+                                group,
+                                !eq.loudness,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(height: 4),
+                      _Key(
+                        label: 'RESET',
+                        w: 32,
+                        h: 14,
+                        tooltip: 'Flat sound',
+                        onTap: enabled
+                            ? () => controller.resetEq(group.members)
+                            : null,
+                      ),
+                      const Spacer(),
+                      const Text(
+                        '+10 dB\n\n  0 dB\n\n-10 dB',
+                        style: TextStyle(
+                          color: Color(0xFFB8BCD8),
+                          fontSize: 6.5,
+                          height: 1.0,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Row(
+                      children: [for (var i = 0; i < 10; i++) band(i)],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
+
+// ---------------- Rooms and playlist ----------------
 
 class _Rooms extends StatelessWidget {
   const _Rooms({
@@ -571,35 +1072,51 @@ class _Rooms extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
-    return _display(
+    return Container(
+      decoration: _frame(),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final g in controller.groups)
-            InkWell(
-              onTap: () => onSelect(g),
-              child: Container(
-                color: g.coordinatorUuid == active.coordinatorUuid
-                    ? const Color(0xFF0000A0)
-                    : null,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
+          const _TitleBar('WINAMP ROOMS'),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: _lcd(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Text(
-                        g.label.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _led.copyWith(color: green),
+                    for (final g in controller.groups)
+                      GestureDetector(
+                        onTap: () => onSelect(g),
+                        child: Container(
+                          height: 14,
+                          color: g.coordinatorUuid == active.coordinatorUuid
+                              ? const Color(0xFF0000C0)
+                              : null,
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  g.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _led.copyWith(
+                                    color: _green,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                              if (isPlaying(controller.stateOf(g)))
+                                Text('▶', style: _led.copyWith(color: _green)),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    if (isPlaying(controller.stateOf(g)))
-                      Text('▶', style: _led.copyWith(color: green)),
                   ],
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -607,9 +1124,16 @@ class _Rooms extends StatelessWidget {
 }
 
 class _Playlist extends StatefulWidget {
-  const _Playlist({required this.controller, required this.group});
+  const _Playlist({
+    required this.controller,
+    required this.group,
+    required this.onAdd,
+    required this.position,
+  });
   final SonosController controller;
   final SonosGroup group;
+  final VoidCallback onAdd;
+  final Duration? position;
 
   @override
   State<_Playlist> createState() => _PlaylistState();
@@ -621,7 +1145,6 @@ class _PlaylistState extends State<_Playlist> {
 
   @override
   Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
     final g = widget.group;
     final current = widget.controller.stateOf(g).track;
     final key =
@@ -633,30 +1156,74 @@ class _PlaylistState extends State<_Playlist> {
       });
     }
     final tracks = _tracks;
-    return _display(
-      child: tracks == null
-          ? Text('LOADING...', style: _led.copyWith(color: green))
-          : tracks.isEmpty
-          ? Text('PLAYLIST EMPTY', style: _led.copyWith(color: green))
-          : ListView.builder(
-              itemCount: tracks.length,
-              itemBuilder: (context, i) {
-                final t = tracks[i];
-                final now = current?.queueNumber == i + 1;
-                return InkWell(
-                  onTap: () => widget.controller.playQueueItem(g, i),
-                  child: Text(
-                    '${i + 1}. ${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _led.copyWith(
-                      color: now ? Colors.white : green,
-                      fontSize: 12,
-                    ),
-                  ),
-                );
-              },
+    final now = current?.queueNumber;
+    return Container(
+      decoration: _frame(),
+      child: Column(
+        children: [
+          const _TitleBar('WINAMP PLAYLIST'),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(5, 4, 5, 2),
+              child: _lcd(
+                child: tracks == null
+                    ? Text(
+                        'LOADING...',
+                        style: _led.copyWith(color: _green, fontSize: 10),
+                      )
+                    : tracks.isEmpty
+                    ? Text(
+                        'PLAYLIST EMPTY',
+                        style: _led.copyWith(color: _green, fontSize: 10),
+                      )
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: tracks.length,
+                        itemBuilder: (context, i) {
+                          final t = tracks[i];
+                          return GestureDetector(
+                            onTap: () => widget.controller.playQueueItem(g, i),
+                            child: Container(
+                              height: 13,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '${i + 1}. ${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _led.copyWith(
+                                  color: now == i + 1 ? Colors.white : _green,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(5, 0, 5, 4),
+            child: Row(
+              children: [
+                _Key(label: 'ADD', w: 30, h: 14, onTap: widget.onAdd),
+                const SizedBox(width: 6),
+                Text(
+                  tracks == null ? '' : '${now ?? 0}/${tracks.length} TRACKS',
+                  style: _led.copyWith(color: _green, fontSize: 9),
+                ),
+                const Spacer(),
+                _lcd(
+                  child: Text(
+                    widget.position == null ? '0:00' : _mmss(widget.position!),
+                    style: _led.copyWith(color: _green, fontSize: 9),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

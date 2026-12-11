@@ -209,7 +209,15 @@ class SonosController extends ChangeNotifier {
         SonosApi.getPlayState(ip),
         SonosApi.getTrack(ip),
         SonosApi.getGroupVolume(ip),
+        SonosApi.getPlayMode(ip)
+            .then<Object?>((m) => m)
+            .catchError((_) => null),
       ]);
+      final mode = results[3] as ({bool shuffle, bool repeat})?;
+      if (mode != null && !_held('mode:${g.coordinatorUuid}')) {
+        s.shuffle = mode.shuffle;
+        s.repeat = mode.repeat;
+      }
       if (!_held('play:${g.coordinatorUuid}')) {
         s.playState = results[0] as PlayState;
       }
@@ -268,6 +276,29 @@ class SonosController extends ChangeNotifier {
           : playing
           ? SonosApi.pause(g.coordinator.ip)
           : SonosApi.play(g.coordinator.ip),
+    );
+  }
+
+  /// Jumps to [to] in the current track.
+  Future<void> seek(SonosGroup g, Duration to) async {
+    if (!isSonos(g)) return;
+    await _run(() => SonosApi.seek(g.coordinator.ip, to));
+    unawaited(refresh());
+  }
+
+  Future<void> setPlayMode(SonosGroup g, {bool? shuffle, bool? repeat}) async {
+    if (!isSonos(g)) return;
+    final s = stateOf(g);
+    s.shuffle = shuffle ?? s.shuffle;
+    s.repeat = repeat ?? s.repeat;
+    _touch('mode:${g.coordinatorUuid}');
+    notifyListeners();
+    await _run(
+      () => SonosApi.setPlayMode(
+        g.coordinator.ip,
+        shuffle: s.shuffle,
+        repeat: s.repeat,
+      ),
     );
   }
 

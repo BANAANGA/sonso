@@ -173,16 +173,66 @@ class SonosApi {
       {'InstanceID': 0},
     );
     final t = parseTrack(out['TrackURI'] ?? '', out['TrackMetaData'] ?? '', ip);
+    if (t == null || t.kind != TrackKind.music) return t;
     final n = int.tryParse(out['Track'] ?? '');
-    if (t == null || n == null || n < 1 || t.kind != TrackKind.music) return t;
-    return TrackInfo(
-      title: t.title,
-      artist: t.artist,
-      album: t.album,
-      artUrl: t.artUrl,
-      queueNumber: n,
+    return t.withTiming(
+      queueNumber: n != null && n >= 1 ? n : null,
+      position: parseClock(out['RelTime']),
+      duration: parseClock(out['TrackDuration']),
     );
   }
+
+  /// "0:03:41" to a duration; null for "NOT_IMPLEMENTED" or nothing.
+  static Duration? parseClock(String? s) {
+    final m = RegExp(r'^(\d+):(\d\d):(\d\d)').firstMatch(s ?? '');
+    if (m == null) return null;
+    return Duration(
+      hours: int.parse(m[1]!),
+      minutes: int.parse(m[2]!),
+      seconds: int.parse(m[3]!),
+    );
+  }
+
+  static String clock(Duration d) =>
+      '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}:'
+      '${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  static Future<void> seek(String ip, Duration to) => soapCall(
+    ip,
+    SonosService.avTransport,
+    'Seek',
+    {'InstanceID': 0, 'Unit': 'REL_TIME', 'Target': clock(to)},
+  );
+
+  /// (shuffle, repeat-all) from the transport's play mode.
+  static Future<({bool shuffle, bool repeat})> getPlayMode(String ip) async {
+    final out = await soapCall(
+      ip,
+      SonosService.avTransport,
+      'GetTransportSettings',
+      {'InstanceID': 0},
+    );
+    return playModeFlags(out['PlayMode'] ?? 'NORMAL');
+  }
+
+  static ({bool shuffle, bool repeat}) playModeFlags(String mode) => (
+    shuffle: mode.startsWith('SHUFFLE'),
+    repeat: mode == 'REPEAT_ALL' || mode == 'SHUFFLE',
+  );
+
+  static String playModeName({required bool shuffle, required bool repeat}) =>
+      shuffle
+      ? (repeat ? 'SHUFFLE' : 'SHUFFLE_NOREPEAT')
+      : (repeat ? 'REPEAT_ALL' : 'NORMAL');
+
+  static Future<void> setPlayMode(
+    String ip, {
+    required bool shuffle,
+    required bool repeat,
+  }) => soapCall(ip, SonosService.avTransport, 'SetPlayMode', {
+    'InstanceID': 0,
+    'NewPlayMode': playModeName(shuffle: shuffle, repeat: repeat),
+  });
 
   /// TV and line-in report no track details, only their address.
   static TrackInfo? parseTrack(String uri, String didl, String ip) {

@@ -28,13 +28,13 @@ void main() {
       ),
     );
     await t.pump(const Duration(milliseconds: 100));
-    expect(find.text('PLAYLIST EDITOR'), findsNothing); // title has bars
-    expect(find.textContaining('PLAYLIST EDITOR'), findsOneWidget);
+    expect(find.text('WINAMP PLAYLIST'), findsOneWidget);
+    expect(find.text('WINAMP EQUALIZER'), findsOneWidget);
     expect(find.textContaining('Band - Song'), findsOneWidget);
-    expect(find.textContaining('PAUSE'), findsOneWidget);
+    expect(find.text('PAUSED'), findsOneWidget);
     expect(find.byTooltip('Previous'), findsOneWidget);
     expect(find.byTooltip('Next'), findsOneWidget);
-    expect(find.text('KITCHEN'), findsOneWidget);
+    expect(find.byTooltip('Play'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 }
