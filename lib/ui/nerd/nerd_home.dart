@@ -205,6 +205,7 @@ class _NerdHomeState extends State<NerdHome> {
               child: Column(
                 children: [
                   _Header(
+                    controller: c,
                     netUp: _netUp,
                     netHistory: _netHistory,
                     spotifyUp: _spotifyUp,
@@ -270,6 +271,7 @@ String _kbps(double? v) {
 
 class _Header extends StatelessWidget {
   const _Header({
+    required this.controller,
     required this.netUp,
     required this.netHistory,
     required this.spotifyUp,
@@ -278,6 +280,7 @@ class _Header extends StatelessWidget {
     this.onMusic,
     this.onSettings,
   });
+  final SonosController controller;
   final bool netUp;
   final List<int> netHistory;
   final bool spotifyUp;
@@ -338,6 +341,13 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
+          if (controller.canGroupAll)
+            TextButton(
+              onPressed: controller.busy ? null : controller.toggleGroupAll,
+              child: Text(
+                controller.allGrouped ? '[ ungroup ]' : '[ group all ]',
+              ),
+            ),
           TextButton(onPressed: onMusic, child: const Text('[ music ]')),
           if (onSettings != null)
             IconButton(
@@ -518,6 +528,17 @@ class _Panel extends StatelessWidget {
                     'Queue',
                     () => showQueueSheet(context, controller, group),
                   ),
+                  _Cmd(
+                    controller.groupMuted(group) ? 'unmute' : 'mute',
+                    'Mute',
+                    () => controller.toggleMuteGroup(group),
+                  ),
+                  if (!single)
+                    _Cmd(
+                      'sync',
+                      'Same volume for all speakers',
+                      () => controller.syncVolumes(group),
+                    ),
                   _Cmd('vol-', 'Volume down', () => _step(-5)),
                   _Cmd('vol+', 'Volume up', () => _step(5)),
                 ],

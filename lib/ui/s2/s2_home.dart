@@ -577,11 +577,13 @@ class _RoomsTab extends StatelessWidget {
             child: Wrap(
               spacing: 8,
               children: [
-                if (c.groups.any((g) => g.members.length > 1))
+                if (c.canGroupAll)
                   OutlinedButton.icon(
-                    onPressed: c.busy ? null : c.ungroupAll,
-                    icon: const Icon(Icons.call_split),
-                    label: const Text('Ungroup all'),
+                    onPressed: c.busy ? null : c.toggleGroupAll,
+                    icon: Icon(
+                      c.allGrouped ? Icons.call_split : Icons.merge_type,
+                    ),
+                    label: Text(c.allGrouped ? 'Ungroup all' : 'Group all'),
                   ),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(

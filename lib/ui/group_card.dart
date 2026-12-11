@@ -137,11 +137,17 @@ class GroupCard extends StatelessWidget {
                     muted: s.muted[solo.uuid] ?? false,
                     onPressed: () => controller.toggleMute(group, solo),
                   )
-                else
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Icon(Icons.volume_up, size: 20),
+                else ...[
+                  _MuteButton(
+                    muted: controller.groupMuted(group),
+                    onPressed: () => controller.toggleMuteGroup(group),
                   ),
+                  IconButton(
+                    tooltip: 'Same volume for all speakers',
+                    icon: const Icon(Icons.equalizer, size: 20),
+                    onPressed: () => controller.syncVolumes(group),
+                  ),
+                ],
                 Expanded(
                   child: single
                       ? _VolumeSlider(

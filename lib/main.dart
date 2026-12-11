@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'settings/app_settings.dart';
 
 import 'share/share_receiver.dart';
+import 'share/volume_keys.dart';
 import 'sonos/sonos_controller.dart';
 import 'spotify/spotify_auth.dart';
 import 'spotify/spotify_links.dart';
@@ -46,6 +47,9 @@ class _SonsoAppState extends State<SonsoApp> {
     super.initState();
     controller.start();
     settings.addListener(_syncSettings);
+    controller.addListener(_syncVolumeKeys);
+    settings.addListener(_syncVolumeKeys);
+    _volumeKeys.start();
     _startSettingsAndSpotify();
     _shareSub = shares.shares.listen(_onShared);
     shares.start();
@@ -61,6 +65,11 @@ class _SonsoAppState extends State<SonsoApp> {
       _messengerKey.currentState,
     );
   }
+
+  late final _volumeKeys = VolumeKeys(onStep: (n) => controller.nudgeVolume(n));
+
+  void _syncVolumeKeys() =>
+      _volumeKeys.capture(settings.volumeKeys && controller.groups.isNotEmpty);
 
   void _syncSettings() {
     controller.showFavorites = settings.showFavorites;
@@ -98,6 +107,8 @@ class _SonsoAppState extends State<SonsoApp> {
     controller.dispose();
     spotify.dispose();
     settings.removeListener(_syncSettings);
+    settings.removeListener(_syncVolumeKeys);
+    controller.removeListener(_syncVolumeKeys);
     settings.dispose();
     super.dispose();
   }

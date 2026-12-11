@@ -304,6 +304,7 @@ class _HomeTab extends StatelessWidget {
                     icon: const Icon(Icons.speaker_group_outlined),
                     onPressed: onPickRoom,
                   ),
+                  GroupAllButton(controller: c),
                   if (onSettings != null)
                     IconButton(
                       tooltip: 'Settings',

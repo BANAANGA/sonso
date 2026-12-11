@@ -10,6 +10,12 @@ class ActiveRoom extends ValueNotifier<String?> {
   ActiveRoom() : super(null);
 
   SonosGroup? resolve(SonosController c) {
+    final found = _find(c);
+    c.focusUuid = found?.coordinatorUuid;
+    return found;
+  }
+
+  SonosGroup? _find(SonosController c) {
     final groups = c.groups;
     if (groups.isEmpty) return null;
     final id = value;
@@ -66,9 +72,15 @@ class GroupVolumeSlider extends StatelessWidget {
     final value = single
         ? (s.volumes[solo.uuid] ?? s.groupVolume)
         : s.groupVolume;
+    final muted = controller.groupMuted(group);
     return Row(
       children: [
-        const Icon(Icons.volume_down, size: 20),
+        IconButton(
+          tooltip: muted ? 'Unmute' : 'Mute',
+          visualDensity: VisualDensity.compact,
+          icon: Icon(muted ? Icons.volume_off : Icons.volume_down, size: 22),
+          onPressed: () => controller.toggleMuteGroup(group),
+        ),
         Expanded(
           child: Slider(
             value: value.clamp(0, 100).toDouble(),
@@ -82,8 +94,47 @@ class GroupVolumeSlider extends StatelessWidget {
                 : controller.setGroupVolume(group, v.round()),
           ),
         ),
-        const Icon(Icons.volume_up, size: 20),
+        if (!single)
+          IconButton(
+            tooltip: 'Same volume for all speakers',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.equalizer, size: 22),
+            onPressed: () => syncAndTell(context),
+          )
+        else
+          const Icon(Icons.volume_up, size: 20),
       ],
+    );
+  }
+
+  void syncAndTell(BuildContext context) {
+    controller.syncVolumes(group);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text('All speakers in this group now have the same volume'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+}
+
+/// One button that groups every room together, or splits them again when
+/// they already are together.
+class GroupAllButton extends StatelessWidget {
+  const GroupAllButton({super.key, required this.controller, this.color});
+  final SonosController controller;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = controller.allGrouped;
+    return IconButton(
+      tooltip: grouped ? 'Ungroup all' : 'Group all rooms',
+      color: color,
+      icon: Icon(grouped ? Icons.call_split : Icons.merge_type),
+      onPressed: controller.busy || !controller.canGroupAll
+          ? null
+          : controller.toggleGroupAll,
     );
   }
 }

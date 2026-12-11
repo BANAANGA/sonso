@@ -195,10 +195,12 @@ class _ModernHomeState extends State<ModernHome> {
                   header,
                   _Section(
                     'Your system',
-                    trailing: c.groups.any((g) => g.members.length > 1)
+                    trailing: c.canGroupAll
                         ? TextButton(
-                            onPressed: c.busy ? null : c.ungroupAll,
-                            child: const Text('Ungroup all'),
+                            onPressed: c.busy ? null : c.toggleGroupAll,
+                            child: Text(
+                              c.allGrouped ? 'Ungroup all' : 'Group all',
+                            ),
                           )
                         : null,
                   ),

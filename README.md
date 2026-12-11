@@ -124,7 +124,13 @@ curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.s
   track to jump to it), in every theme.
 - **Volume**: group volume that keeps the balance between speakers, plus
   per-speaker volume and mute.
-- **Grouping**: choose which rooms play together, "All rooms", or ungroup.
+- **Grouping**: choose which rooms play together, or use the **Group all /
+  Ungroup all** button in every theme.
+- **Mute and equal volume**: a mute button for the selected room or group in
+  every theme, and a button that gives every speaker in a group the same
+  volume.
+- **Android volume buttons**: while Sonso is open, the phone's side buttons
+  change the volume of the selected room (turn it off in Settings → Phone).
 - **Sound**: bass, treble and loudness; for soundbars TV audio, night mode,
   speech enhancement and lip-sync delay; sub on/off and level.
 - **Music**: your Spotify playlists and albums (last played first), Spotify

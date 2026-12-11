@@ -169,6 +169,7 @@ class _OrbitHomeState extends State<OrbitHome>
               child: Column(
                 children: [
                   _Top(
+                    controller: c,
                     onSettings: widget.settings == null ? null : _openSettings,
                   ),
                   Expanded(
@@ -203,7 +204,8 @@ class _OrbitHomeState extends State<OrbitHome>
 }
 
 class _Top extends StatelessWidget {
-  const _Top({this.onSettings});
+  const _Top({required this.controller, this.onSettings});
+  final SonosController controller;
   final VoidCallback? onSettings;
 
   @override
@@ -221,6 +223,7 @@ class _Top extends StatelessWidget {
               ),
             ),
           ),
+          GroupAllButton(controller: controller),
           if (onSettings != null)
             IconButton(
               tooltip: 'Settings',
@@ -428,8 +431,8 @@ class _Orb extends StatelessWidget {
             ),
           ),
           label,
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            alignment: WrapAlignment.center,
             children: [
               IconButton(
                 tooltip: 'Previous',
@@ -439,6 +442,23 @@ class _Orb extends StatelessWidget {
                     ? null
                     : () => controller.previous(group),
               ),
+              IconButton(
+                tooltip: controller.groupMuted(group) ? 'Unmute' : 'Mute',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  controller.groupMuted(group)
+                      ? Icons.volume_off
+                      : Icons.volume_up,
+                ),
+                onPressed: () => controller.toggleMuteGroup(group),
+              ),
+              if (group.members.length > 1)
+                IconButton(
+                  tooltip: 'Same volume for all speakers',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.equalizer),
+                  onPressed: () => controller.syncVolumes(group),
+                ),
               IconButton(
                 tooltip: 'Queue',
                 visualDensity: VisualDensity.compact,

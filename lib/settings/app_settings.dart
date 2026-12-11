@@ -21,6 +21,10 @@ class AppSettings extends ChangeNotifier {
   int? accentColor;
   int? backgroundColor;
 
+  /// Android: the phone's volume buttons change the speakers' volume.
+  bool volumeKeys = true;
+
+  static const _volumeKeysKey = 'volume_keys';
   static const _linkKey = 'show_link_paste';
   static const _accentKey = 'accent_color';
   static const _backgroundKey = 'background_color';
@@ -39,9 +43,19 @@ class AppSettings extends ChangeNotifier {
     spotifyClientId = p.getString(_clientIdKey);
     showFavorites = p.getBool(_favoritesKey) ?? false;
     showLinkPaste = p.getBool(_linkKey) ?? false;
+    volumeKeys = p.getBool(_volumeKeysKey) ?? true;
     accentColor = p.getInt(_accentKey);
     backgroundColor = p.getInt(_backgroundKey);
     notifyListeners();
+  }
+
+  Future<void> setVolumeKeys(bool value) async {
+    volumeKeys = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(
+      _volumeKeysKey,
+      value,
+    );
   }
 
   Future<void> setShowLinkPaste(bool value) async {

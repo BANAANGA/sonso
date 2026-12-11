@@ -193,7 +193,7 @@ class _WinampHomeState extends State<WinampHome>
                                   ? null
                                   : _settings,
                             ),
-                            116,
+                            138,
                           ),
                           if (_showEq)
                             _scaled(_Equalizer(controller: c, group: g), 116),
@@ -750,6 +750,48 @@ class _Main extends StatelessWidget {
                       ? () => controller.setPlayMode(group, repeat: !s.repeat)
                       : null,
                 ),
+                const Spacer(),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 3, 6, 0),
+            child: Row(
+              children: [
+                _Key(
+                  icon: controller.groupMuted(group)
+                      ? Icons.volume_off
+                      : Icons.volume_up,
+                  tooltip: controller.groupMuted(group) ? 'Unmute' : 'Mute',
+                  w: 20,
+                  h: 15,
+                  lit: controller.groupMuted(group),
+                  onTap: () => controller.toggleMuteGroup(group),
+                ),
+                if (group.members.length > 1) ...[
+                  const SizedBox(width: 2),
+                  _Key(
+                    icon: Icons.equalizer,
+                    tooltip: 'Same volume for all speakers',
+                    w: 20,
+                    h: 15,
+                    onTap: () => controller.syncVolumes(group),
+                  ),
+                ],
+                if (controller.canGroupAll) ...[
+                  const SizedBox(width: 2),
+                  _Key(
+                    icon: controller.allGrouped
+                        ? Icons.call_split
+                        : Icons.merge_type,
+                    tooltip: controller.allGrouped
+                        ? 'Ungroup all'
+                        : 'Group all rooms',
+                    w: 20,
+                    h: 15,
+                    onTap: controller.busy ? null : controller.toggleGroupAll,
+                  ),
+                ],
                 const Spacer(),
                 if (onSettings != null)
                   _Key(

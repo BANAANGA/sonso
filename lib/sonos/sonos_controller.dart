@@ -25,6 +25,10 @@ class SonosController extends ChangeNotifier {
   final Set<String> _notPlayers = {};
   http.Client httpClient = http.Client();
 
+  /// How speakers are searched for; tests replace these.
+  Future<Set<String>> Function() findSonos = discoverSonos;
+  Future<Set<String>> Function() findRenderers = discoverRenderers;
+
   OtherPlayer? _playerOf(SonosGroup g) =>
       g.coordinator.brand == Brand.sonos ? null : _others[g.coordinatorUuid];
 
@@ -74,8 +78,16 @@ class SonosController extends ChangeNotifier {
     _poller = Timer.periodic(pollInterval, (_) => refresh());
   }
 
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _poller?.cancel();
     for (final t in _throttles.values) {
       t.cancel();
@@ -87,9 +99,17 @@ class SonosController extends ChangeNotifier {
     discovering = true;
     error = null;
     notifyListeners();
+    // Search for other brands at the same time, but never make Sonos speakers
+    // wait for it.
+    final renderers = _renderers();
     try {
-      _knownIps.addAll(await discoverSonos());
-      await _findOthers();
+      _knownIps.addAll(await findSonos());
+      if (_knownIps.isNotEmpty) {
+        await refresh();
+        discovering = false;
+        notifyListeners();
+      }
+      await _findOthers(await renderers);
       if (_knownIps.isEmpty && _others.isEmpty) {
         error = 'No speakers found on this network.';
       }
@@ -102,10 +122,17 @@ class SonosController extends ChangeNotifier {
     }
   }
 
-  /// Looks for Bluesound and Yamaha MusicCast speakers.
-  Future<void> _findOthers() async {
+  Future<Set<String>> _renderers() async {
     try {
-      final ips = await discoverRenderers();
+      return await findRenderers();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Checks which of [ips] are Bluesound or Yamaha MusicCast speakers.
+  Future<void> _findOthers(Set<String> ips) async {
+    try {
       await Future.wait([
         for (final ip in ips)
           if (!_knownIps.contains(ip) &&
@@ -346,6 +373,74 @@ class SonosController extends ChangeNotifier {
             SonosApi.setGroupVolume(g.coordinator.ip, volume),
       ),
     );
+  }
+
+  /// True when every speaker in the group is muted.
+  bool groupMuted(SonosGroup g) {
+    final s = stateOf(g);
+    return g.members.every((m) => s.muted[m.uuid] ?? false);
+  }
+
+  /// Mutes the whole group, or unmutes it when it already is muted.
+  Future<void> toggleMuteGroup(SonosGroup g) async {
+    final mute = !groupMuted(g);
+    final s = stateOf(g);
+    for (final m in g.members) {
+      s.muted[m.uuid] = mute;
+      _touch('mute:${m.uuid}');
+    }
+    notifyListeners();
+    final other = _playerOf(g);
+    await Future.wait([
+      for (final m in g.members)
+        _run(() => other?.setMute(mute) ?? SonosApi.setMute(m.ip, mute)),
+    ]);
+  }
+
+  /// Gives every speaker in the group the same volume: the average of what
+  /// they have now.
+  void syncVolumes(SonosGroup g) {
+    if (g.members.length < 2) return;
+    final s = stateOf(g);
+    final vols = [for (final m in g.members) s.volumes[m.uuid] ?? 0];
+    final avg = (vols.reduce((a, b) => a + b) / vols.length).round();
+    for (final m in g.members) {
+      setSpeakerVolume(g, m, avg);
+    }
+  }
+
+  /// The room the user is looking at, set by the interfaces; used by the
+  /// phone's volume buttons.
+  String? focusUuid;
+
+  SonosGroup? get focusGroup {
+    if (groups.isEmpty) return null;
+    for (final g in groups) {
+      if (g.coordinatorUuid == focusUuid) return g;
+    }
+    return groups.firstWhere(
+      (g) => stateOf(g).playState == PlayState.playing,
+      orElse: () => groups.first,
+    );
+  }
+
+  /// Turns the focused room up or down by [steps] (for the volume buttons).
+  void nudgeVolume(int steps, {int stepSize = 3}) {
+    final g = focusGroup;
+    if (g == null) return;
+    final s = stateOf(g);
+    final single = g.members.length == 1;
+    final now = single
+        ? (s.volumes[g.coordinator.uuid] ?? s.groupVolume)
+        : s.groupVolume;
+    final next = (now + steps * stepSize).clamp(0, 100);
+    if (single) {
+      setSpeakerVolume(g, g.coordinator, next);
+    } else {
+      setGroupVolume(g, next);
+    }
+    // The group volume of a multi-room group is not a plain average, so ask
+    // the speakers again soon.
   }
 
   Future<void> toggleMute(SonosGroup g, SonosSpeaker sp) async {
@@ -763,6 +858,33 @@ class SonosController extends ChangeNotifier {
       await Future<void>.delayed(const Duration(milliseconds: 600));
       await refresh();
     }
+  }
+
+  List<SonosSpeaker> get _sonosSpeakers => [
+    for (final s in allSpeakers)
+      if (s.brand == Brand.sonos) s,
+  ];
+
+  /// True when every Sonos speaker plays in one single group.
+  bool get allGrouped {
+    final sonos = groups.where(isSonos).toList();
+    return sonos.length == 1 && sonos.first.members.length > 1;
+  }
+
+  /// Whether there is anything to group or ungroup.
+  bool get canGroupAll => _sonosSpeakers.length > 1;
+
+  /// Puts every Sonos speaker in one group, led by the group that is
+  /// playing (or the first). When they already are, splits them again.
+  Future<void> toggleGroupAll() async {
+    if (allGrouped) return ungroupAll();
+    final sonos = groups.where(isSonos).toList();
+    if (sonos.isEmpty) return;
+    final lead = sonos.firstWhere(
+      (g) => stateOf(g).playState == PlayState.playing,
+      orElse: () => sonos.first,
+    );
+    await setGroupMembers(lead, _sonosSpeakers.map((s) => s.uuid).toSet());
   }
 
   /// Splits every group so each speaker plays on its own.

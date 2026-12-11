@@ -4,6 +4,7 @@ import '../sonos/sonos_controller.dart';
 import '../settings/app_settings.dart';
 import '../spotify/spotify_auth.dart';
 import 'group_card.dart';
+import 'player_common.dart';
 import 'settings_page.dart';
 import 'speakers_info_page.dart';
 
@@ -53,12 +54,7 @@ class HomePage extends StatelessWidget {
                         ),
                       ),
               ),
-              if (c.groups.any((g) => g.members.length > 1))
-                IconButton(
-                  tooltip: 'Ungroup all',
-                  icon: const Icon(Icons.call_split),
-                  onPressed: c.busy ? null : c.ungroupAll,
-                ),
+              GroupAllButton(controller: c),
               IconButton(
                 tooltip: 'Search for speakers',
                 icon: const Icon(Icons.refresh),
@@ -174,6 +170,18 @@ class _NoSpeakersViewState extends State<NoSpeakersView> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.controller.discovering) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Searching for speakers…'),
+          ],
+        ),
+      );
+    }
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),

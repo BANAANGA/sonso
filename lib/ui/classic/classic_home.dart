@@ -324,13 +324,10 @@ class _RoomsPane extends StatelessWidget {
               icon: const Icon(Icons.info_outline),
               onPressed: onInfo,
             ),
-            if (c.groups.any((g) => g.members.length > 1))
-              IconButton(
-                tooltip: 'Ungroup all',
-                icon: const Icon(Icons.call_split),
-                color: theme.colorScheme.onSurfaceVariant,
-                onPressed: c.busy ? null : c.ungroupAll,
-              ),
+            GroupAllButton(
+              controller: c,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ],

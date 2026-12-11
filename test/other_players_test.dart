@@ -107,4 +107,27 @@ void main() {
     expect(seen, contains('/Skip'));
     expect(await c.say(c.groups.single, 'hi'), contains('not a Sonos'));
   });
+
+  test('volume buttons and mute act on the focused room', () async {
+    final seen = <String>[];
+    final c = SonosController()
+      ..httpClient = MockClient((r) async {
+        seen.add(r.url.path + r.url.query);
+        if (r.url.path == '/SyncStatus') {
+          return http.Response('<SyncStatus name="Den"/>', 200);
+        }
+        return http.Response(_bluStatus, 200);
+      });
+    addTearDown(c.dispose);
+    await c.addManualIp('10.0.0.5');
+    final g = c.groups.single;
+    c.nudgeVolume(1); // 35 + 3
+    expect(c.stateOf(g).volumes[g.coordinatorUuid], 38);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(seen, contains('/Volumelevel=38'));
+    expect(c.groupMuted(g), isFalse);
+    await c.toggleMuteGroup(g);
+    expect(c.groupMuted(g), isTrue);
+    expect(seen, contains('/Volumemute=1'));
+  });
 }

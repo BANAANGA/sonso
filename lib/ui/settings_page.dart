@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -70,6 +72,20 @@ class SettingsPage extends StatelessWidget {
                 0xFFFFFFFF,
               ],
             ),
+            if (Platform.isAndroid) ...[
+              const Divider(height: 32),
+              const _Header('Phone'),
+              SwitchListTile(
+                secondary: const Icon(Icons.volume_up_outlined),
+                title: const Text('Volume buttons control the speakers'),
+                subtitle: const Text(
+                  'While Sonso is open, the side buttons change the volume of '
+                  'the selected room instead of the phone.',
+                ),
+                value: settings.volumeKeys,
+                onChanged: settings.setVolumeKeys,
+              ),
+            ],
             const Divider(height: 32),
             const _Header('Music'),
             SwitchListTile(
