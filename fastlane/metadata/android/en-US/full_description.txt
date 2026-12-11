@@ -1,0 +1,16 @@
+Sonso controls Sonos speakers that are already set up, without the Sonos app: play and pause, volume, groups, the queue, Spotify and internet radio, in the look you like.
+
+Sonso is not a replacement for the Sonos app. It cannot set up speakers, join them to Wi-Fi, register music services, or install or update speaker software. Use the official Sonos app for that. Sonso is unofficial and not affiliated with Sonos or Spotify.
+
+• Finds your speakers on the local network, no account needed
+• Play, pause, next, previous and the play queue
+• Group volume that keeps the balance, per-speaker volume, mute, and one tap to give every speaker the same volume
+• Group or ungroup all rooms with one button
+• Bass, treble and loudness; soundbar and sub settings
+• Spotify playlists, albums and search (you add your own free Spotify Client ID), shared Spotify links, internet radio, Sonos playlists and your music library
+• Say a message: the speakers read your text out loud
+• Basic support for Bluesound (BluOS) and Yamaha MusicCast speakers
+• Use the phone's volume buttons for the speakers while the app is open
+• Eight interfaces: Sonso, Modern, S2, Classic, Sonsify, Orbit, Nerd and Winamp, with your own colours
+
+Everything runs on your own network. There is no tracking and no ads.
