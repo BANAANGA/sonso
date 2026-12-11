@@ -148,11 +148,67 @@ class _WinampHomeState extends State<WinampHome>
     ),
   );
 
-  /// Scales a window designed at 275 px wide up to the screen.
-  Widget _scaled(Widget w, double height) => FittedBox(
-    fit: BoxFit.fitWidth,
-    child: SizedBox(width: _designWidth, height: height, child: w),
-  );
+  /// All the windows, stacked at their design size and scaled together to
+  /// fit the screen, both in width and height, so it looks the same on a
+  /// phone and on a desktop window.
+  Widget _stack(SonosGroup g) {
+    final rooms = c.groups.length > 1;
+    final windows = <(double, Widget)>[
+      (
+        138,
+        _Main(
+          controller: c,
+          group: g,
+          anim: _anim,
+          position: _position(g),
+          eqOn: _showEq,
+          listOn: _showList,
+          onEq: () => setState(() => _showEq = !_showEq),
+          onList: () => setState(() => _showList = !_showList),
+          onMusic: () => _music(g),
+          onSettings: widget.settings == null ? null : _settings,
+        ),
+      ),
+      if (_showEq) (116, _Equalizer(controller: c, group: g)),
+      if (rooms)
+        (
+          28.0 + 14 * c.groups.length,
+          _Rooms(
+            controller: c,
+            active: g,
+            onSelect: (r) => _active.value = r.coordinatorUuid,
+          ),
+        ),
+      if (_showList)
+        (
+          232,
+          _Playlist(
+            controller: c,
+            group: g,
+            onAdd: () => _music(g),
+            position: _position(g),
+          ),
+        ),
+    ];
+    final height = windows.fold<double>(0, (a, w) => a + w.$1);
+    return SizedBox.expand(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: _designWidth,
+            height: height,
+            child: Column(
+              children: [
+                for (final w in windows) SizedBox(height: w.$1, child: w.$2),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -169,58 +225,7 @@ class _WinampHomeState extends State<WinampHome>
         return Scaffold(
           backgroundColor: Colors.black,
           body: SafeArea(
-            child: g == null
-                ? NoSpeakersView(controller: c)
-                : Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 560),
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        children: [
-                          _scaled(
-                            _Main(
-                              controller: c,
-                              group: g,
-                              anim: _anim,
-                              position: _position(g),
-                              eqOn: _showEq,
-                              listOn: _showList,
-                              onEq: () => setState(() => _showEq = !_showEq),
-                              onList: () =>
-                                  setState(() => _showList = !_showList),
-                              onMusic: () => _music(g),
-                              onSettings: widget.settings == null
-                                  ? null
-                                  : _settings,
-                            ),
-                            138,
-                          ),
-                          if (_showEq)
-                            _scaled(_Equalizer(controller: c, group: g), 116),
-                          if (c.groups.length > 1)
-                            _scaled(
-                              _Rooms(
-                                controller: c,
-                                active: g,
-                                onSelect: (r) =>
-                                    _active.value = r.coordinatorUuid,
-                              ),
-                              28.0 + 14 * c.groups.length,
-                            ),
-                          if (_showList)
-                            _scaled(
-                              _Playlist(
-                                controller: c,
-                                group: g,
-                                onAdd: () => _music(g),
-                                position: _position(g),
-                              ),
-                              232,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+            child: g == null ? NoSpeakersView(controller: c) : _stack(g),
           ),
         );
       },
@@ -286,7 +291,13 @@ class _TitleBar extends StatelessWidget {
   }
 }
 
-Widget _lcd({required Widget child, EdgeInsets? padding}) => Container(
+Widget _lcd({
+  required Widget child,
+  EdgeInsets? padding,
+  bool expand = false,
+}) => Container(
+  width: expand ? double.infinity : null,
+  alignment: expand ? Alignment.topLeft : null,
   padding: padding ?? const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
   decoration: const BoxDecoration(
     color: Colors.black,
@@ -1208,6 +1219,7 @@ class _PlaylistState extends State<_Playlist> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(5, 4, 5, 2),
               child: _lcd(
+                expand: true,
                 child: tracks == null
                     ? Text(
                         'LOADING...',
