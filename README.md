@@ -73,12 +73,20 @@ it and restart.
 
 ### Arch Linux (pacman)
 
+The packages are signed. Trust the signing key once:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/BANAANGA/sonso/main/packaging/sonso.gpg
+sudo pacman-key --add sonso.gpg
+sudo pacman-key --lsign-key CF08AA0A23230AFF4DBF35683DA61A782CE0EABC
+```
+
 Add this to the end of `/etc/pacman.conf`:
 
 ```ini
 [sonso]
-SigLevel = Optional TrustAll
-Server = https://github.com/BANAANGA/sonso/releases/download/pacman
+SigLevel = Required
+Server = https://github.com/BANAANGA/sonso/releases/download/pacman-signed
 ```
 
 Then install it:
@@ -88,9 +96,12 @@ sudo pacman -Syu sonso-bin
 ```
 
 From then on Sonso updates with the rest of your system (`pacman -Syu`, Pamac
-or Discover). The repository isn't signed, which is what
-`SigLevel = Optional TrustAll` allows. The package is built by this repo's
-GitHub workflow from [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD).
+or Discover). The package is built and signed by this repo's GitHub workflow
+from [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD).
+
+Already have `[sonso]` with `SigLevel = Optional TrustAll`? That unsigned
+repository still gets updates for now. To switch, add the key and replace the
+two lines under `[sonso]` with the ones above.
 
 ### Debian, Ubuntu, Fedora, AppImage
 
