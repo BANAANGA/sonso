@@ -3,7 +3,7 @@ name: Release APK
 # Push a tag like v0.2.0 to build signed APKs and publish a GitHub release.
 # Obtainium picks up new releases from here.
 # Run it by hand (Actions → Release APK → Run workflow) to test the build
-# without publishing anything.
+# without making a release; it does refresh the pacman repositories.
 on:
   push:
     tags: ['v*']
@@ -215,10 +215,40 @@ jobs:
           rm -f ./*.old
           ls -l
 
+      - name: Make the signed repository
+        env:
+          PACMAN_SIGNING_KEY: ${{ secrets.PACMAN_SIGNING_KEY }}
+        run: |
+          if [ -z "$PACMAN_SIGNING_KEY" ]; then
+            echo "PACMAN_SIGNING_KEY is missing"; exit 1
+          fi
+          export GNUPGHOME=$(mktemp -d)
+          echo "$PACMAN_SIGNING_KEY" | gpg --batch --import
+          mkdir signed
+          cp repo/*.pkg.tar.zst signed/
+          cd signed
+          for p in *.pkg.tar.zst; do gpg --batch --detach-sign --no-armor "$p"; done
+          repo-add --include-sigs --sign sonso.db.tar.zst sonso-bin-*.pkg.tar.zst
+          rm -f sonso.db sonso.files sonso.db.sig sonso.files.sig ./*.old ./*.old.sig
+          for f in db files; do
+            mv "sonso.$f.tar.zst" "sonso.$f"
+            mv "sonso.$f.tar.zst.sig" "sonso.$f.sig"
+          done
+          # Check it with the public key users get, not the one just used.
+          export GNUPGHOME=$(mktemp -d)
+          gpg --batch --import ../packaging/sonso.gpg
+          for s in *.sig; do gpg --batch --verify "$s" "${s%.sig}"; done
+          ls -l
+
       - uses: actions/upload-artifact@v4
         with:
           name: pacman-repo
           path: repo/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacman-signed-repo
+          path: signed/*
 
   linux-packages:
     # AppImage, .deb and .rpm from the Linux bundle.
@@ -261,6 +291,7 @@ jobs:
           ls -lh dist
 
       - name: Attach to the release
+        if: github.ref_type == 'tag'
         run: gh release upload "v$VERSION" dist/* --clobber
 
   pacman-publish:
@@ -272,16 +303,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: pacman-repo
-          path: repo
+          path: pacman
 
-      - name: Publish to the "pacman" release
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacman-signed-repo
+          path: pacman-signed
+
+      # "pacman" is the old, unsigned repository; people still have it in
+      # their pacman.conf. "pacman-signed" is the one in the README.
+      - name: Publish the repositories
         run: |
-          gh release view pacman --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create pacman --repo "$GITHUB_REPOSITORY" \
-                 --title "Pacman repository" --prerelease --latest=false \
-                 --notes "Package repository for Arch-based distros. See the README."
-          # Only the newest package stays in the repository.
-          for a in $(gh release view pacman --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep '\.pkg\.tar\.zst$'); do
-            gh release delete-asset pacman "$a" --repo "$GITHUB_REPOSITORY" --yes
+          for r in pacman pacman-signed; do
+            gh release view $r --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+              || gh release create $r --repo "$GITHUB_REPOSITORY" \
+                   --title "Pacman repository ($r)" \
+                   --prerelease --latest=false \
+                   --notes "Package repository for Arch-based distros. See the README."
+            # Only the newest package stays in the repository.
+            for a in $(gh release view $r --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep '\.pkg\.tar\.zst'); do
+              gh release delete-asset $r "$a" --repo "$GITHUB_REPOSITORY" --yes
+            done
+            gh release upload $r $r/* --repo "$GITHUB_REPOSITORY" --clobber
           done
-          gh release upload pacman repo/* --repo "$GITHUB_REPOSITORY" --clobber
