@@ -45,8 +45,8 @@ it. Most current phones need `arm64-v8a`.
    installs for your user only, so no administrator rights are needed.
 2. Windows may say "Windows protected your PC", because Sonso isn't signed
    with a paid certificate. Click **More info → Run anyway**.
-3. When Windows Firewall asks, allow Sonso on **private networks**. Sonso needs
-   that to find your speakers.
+3. When Windows Firewall asks, allow Sonso on **private networks**. Without
+   that Sonso still finds your speakers, but it takes a few seconds longer.
 
 Updates: Sonso checks for a new version when it starts and offers to install
 it and restart. There is also a `sonso-<version>-windows-portable.zip` you can

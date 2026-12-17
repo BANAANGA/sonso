@@ -171,6 +171,10 @@ jobs:
           if [ "$GITHUB_REF_TYPE" != tag ]; then VERSION=$(sed -nE "s/^version: ([0-9.]+).*/\1/p" pubspec.yaml); fi
           flutter build windows --release \
             --build-name "$VERSION" --build-number "${{ github.run_number }}"
+          # The Visual C++ runtime, so Sonso starts on PCs that don't have it.
+          for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$f" build/windows/x64/runner/Release/
+          done
           mkdir dist
           # Portable copy: unzip anywhere and run sonso.exe.
           (cd build/windows/x64/runner/Release && 7z a -tzip "$GITHUB_WORKSPACE/dist/sonso-$VERSION-windows-portable.zip" .)

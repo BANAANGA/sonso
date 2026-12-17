@@ -1,0 +1,1 @@
+Finds speakers even when the network search is blocked, as with Windows Firewall

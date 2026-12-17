@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -122,7 +123,10 @@ class SonosController extends ChangeNotifier {
       }
       await _findOthers(await renderers);
       if (_knownIps.isEmpty && _others.isEmpty) {
-        error = 'No speakers found on this network.';
+        error = Platform.isWindows
+            ? 'No speakers found on this network. Check that Windows '
+                  'Firewall allows Sonso on private networks.'
+            : 'No speakers found on this network.';
       }
       await refresh();
     } catch (e) {
