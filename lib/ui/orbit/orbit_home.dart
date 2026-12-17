@@ -434,6 +434,11 @@ class _Orb extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.center,
             children: [
+              ShuffleButton(
+                controller: controller,
+                group: group,
+                compact: true,
+              ),
               IconButton(
                 tooltip: 'Previous',
                 visualDensity: VisualDensity.compact,
@@ -442,6 +447,20 @@ class _Orb extends StatelessWidget {
                     ? null
                     : () => controller.previous(group),
               ),
+              IconButton(
+                tooltip: 'Next',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.skip_next),
+                onPressed: state.track?.canSkip == false
+                    ? null
+                    : () => controller.next(group),
+              ),
+              RepeatButton(controller: controller, group: group, compact: true),
+            ],
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
               IconButton(
                 tooltip: controller.groupMuted(group) ? 'Unmute' : 'Mute',
                 visualDensity: VisualDensity.compact,
@@ -467,14 +486,6 @@ class _Orb extends StatelessWidget {
                   onSelect();
                   showQueueSheet(context, controller, group);
                 },
-              ),
-              IconButton(
-                tooltip: 'Next',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.skip_next),
-                onPressed: state.track?.canSkip == false
-                    ? null
-                    : () => controller.next(group),
               ),
             ],
           ),

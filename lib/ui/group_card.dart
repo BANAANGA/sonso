@@ -109,60 +109,80 @@ class GroupCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Previous',
-                  icon: const Icon(Icons.skip_previous),
-                  onPressed: track?.canSkip == false
-                      ? null
-                      : () => controller.previous(group),
-                ),
-                IconButton.filled(
-                  tooltip: playing ? 'Pause' : 'Play',
-                  iconSize: 28,
-                  icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                  onPressed: () => controller.togglePlay(group),
-                ),
-                IconButton(
-                  tooltip: 'Next',
-                  icon: const Icon(Icons.skip_next),
-                  onPressed: track?.canSkip == false
-                      ? null
-                      : () => controller.next(group),
-                ),
-                const SizedBox(width: 4),
-                if (single)
-                  _MuteButton(
-                    muted: s.muted[solo.uuid] ?? false,
-                    onPressed: () => controller.toggleMute(group, solo),
-                  )
-                else ...[
-                  _MuteButton(
-                    muted: controller.groupMuted(group),
-                    onPressed: () => controller.toggleMuteGroup(group),
+            LayoutBuilder(
+              builder: (context, box) {
+                final transport = <Widget>[
+                  ShuffleButton(controller: controller, group: group),
+                  IconButton(
+                    tooltip: 'Previous',
+                    icon: const Icon(Icons.skip_previous),
+                    onPressed: track?.canSkip == false
+                        ? null
+                        : () => controller.previous(group),
+                  ),
+                  IconButton.filled(
+                    tooltip: playing ? 'Pause' : 'Play',
+                    iconSize: 28,
+                    icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                    onPressed: () => controller.togglePlay(group),
                   ),
                   IconButton(
-                    tooltip: 'Same volume for all speakers',
-                    icon: const Icon(Icons.equalizer, size: 20),
-                    onPressed: () => controller.syncVolumes(group),
+                    tooltip: 'Next',
+                    icon: const Icon(Icons.skip_next),
+                    onPressed: track?.canSkip == false
+                        ? null
+                        : () => controller.next(group),
                   ),
-                ],
-                Expanded(
-                  child: single
-                      ? _VolumeSlider(
-                          value: s.volumes[solo.uuid] ?? s.groupVolume,
-                          onChanged: (v) =>
-                              controller.setSpeakerVolume(group, solo, v),
-                        )
-                      : _VolumeSlider(
-                          value: s.groupVolume,
-                          onChangeStart: () =>
-                              controller.beginGroupVolumeChange(group),
-                          onChanged: (v) => controller.setGroupVolume(group, v),
-                        ),
-                ),
-              ],
+                  RepeatButton(controller: controller, group: group),
+                ];
+                final volume = <Widget>[
+                  const SizedBox(width: 4),
+                  if (single)
+                    _MuteButton(
+                      muted: s.muted[solo.uuid] ?? false,
+                      onPressed: () => controller.toggleMute(group, solo),
+                    )
+                  else ...[
+                    _MuteButton(
+                      muted: controller.groupMuted(group),
+                      onPressed: () => controller.toggleMuteGroup(group),
+                    ),
+                    IconButton(
+                      tooltip: 'Same volume for all speakers',
+                      icon: const Icon(Icons.equalizer, size: 20),
+                      onPressed: () => controller.syncVolumes(group),
+                    ),
+                  ],
+                  Expanded(
+                    child: single
+                        ? _VolumeSlider(
+                            value: s.volumes[solo.uuid] ?? s.groupVolume,
+                            onChanged: (v) =>
+                                controller.setSpeakerVolume(group, solo, v),
+                          )
+                        : _VolumeSlider(
+                            value: s.groupVolume,
+                            onChangeStart: () =>
+                                controller.beginGroupVolumeChange(group),
+                            onChanged: (v) =>
+                                controller.setGroupVolume(group, v),
+                          ),
+                  ),
+                ];
+                // On a phone the play buttons get a row of their own.
+                if (box.maxWidth < 520) {
+                  return Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: transport,
+                      ),
+                      Row(children: volume.skip(1).toList()),
+                    ],
+                  );
+                }
+                return Row(children: [...transport, ...volume]);
+              },
             ),
             if (!single)
               Theme(

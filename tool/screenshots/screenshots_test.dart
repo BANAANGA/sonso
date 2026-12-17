@@ -132,6 +132,7 @@ SonosController demoController() {
       artUrl: cover(1),
       queueNumber: 1,
     )
+    ..shuffle = true
     ..groupVolume = 32
     ..volumes.addAll({'D1': 35, 'D2': 28});
   c.stateOf(kt)

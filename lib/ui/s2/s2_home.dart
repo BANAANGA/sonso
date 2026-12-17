@@ -885,6 +885,12 @@ class _S2Player extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
+                      ShuffleButton(
+                        controller: controller,
+                        group: g,
+                        iconSize: 28,
+                        rounded: true,
+                      ),
                       IconButton(
                         tooltip: 'Previous',
                         iconSize: 38,
@@ -909,6 +915,12 @@ class _S2Player extends StatelessWidget {
                         iconSize: 38,
                         icon: const Icon(Icons.skip_next_rounded),
                         onPressed: canSkip ? () => controller.next(g) : null,
+                      ),
+                      RepeatButton(
+                        controller: controller,
+                        group: g,
+                        iconSize: 28,
+                        rounded: true,
                       ),
                     ],
                   ),

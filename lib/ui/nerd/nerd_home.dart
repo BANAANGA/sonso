@@ -528,6 +528,26 @@ class _Panel extends StatelessWidget {
                   ),
                   _Cmd('>>', 'Next', () => controller.next(group)),
                   _Cmd(
+                    'shuffle:${state.shuffle ? 'on' : 'off'}',
+                    'Shuffle',
+                    canChangePlayMode(controller, group)
+                        ? () => controller.setPlayMode(
+                            group,
+                            shuffle: !state.shuffle,
+                          )
+                        : null,
+                  ),
+                  _Cmd(
+                    'repeat:${state.repeat ? 'on' : 'off'}',
+                    'Repeat the queue',
+                    canChangePlayMode(controller, group)
+                        ? () => controller.setPlayMode(
+                            group,
+                            repeat: !state.repeat,
+                          )
+                        : null,
+                  ),
+                  _Cmd(
                     'queue',
                     'Queue',
                     () => showQueueSheet(context, controller, group),
@@ -592,7 +612,7 @@ class _Cmd extends StatelessWidget {
   const _Cmd(this.label, this.tooltip, this.onTap);
   final String label;
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Tooltip(

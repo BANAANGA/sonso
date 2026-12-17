@@ -53,6 +53,129 @@ IconData trackIcon(TrackInfo? t, {bool playing = false}) => switch (t?.kind) {
 String trackTitle(TrackInfo? t) =>
     t?.title.isNotEmpty == true ? t!.title : 'Nothing playing';
 
+/// Whether shuffle and repeat can be changed now: not for radio, TV or
+/// line-in, and not on speakers that don't support it.
+bool canChangePlayMode(SonosController c, SonosGroup g) =>
+    c.canShuffle(g) && c.stateOf(g).track?.canSkip != false;
+
+/// Turns shuffle on or off. Lit in the accent colour while on.
+class ShuffleButton extends StatelessWidget {
+  const ShuffleButton({
+    super.key,
+    required this.controller,
+    required this.group,
+    this.iconSize,
+    this.compact = false,
+    this.rounded = false,
+  });
+  final SonosController controller;
+  final SonosGroup group;
+  final double? iconSize;
+  final bool compact;
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = controller.stateOf(group).shuffle;
+    return _PlayModeButton(
+      on: on,
+      tooltip: on ? 'Shuffle is on' : 'Shuffle',
+      icon: rounded ? Icons.shuffle_rounded : Icons.shuffle,
+      iconSize: iconSize,
+      compact: compact,
+      onPressed: canChangePlayMode(controller, group)
+          ? () => controller.setPlayMode(group, shuffle: !on)
+          : null,
+    );
+  }
+}
+
+/// Repeats the queue or not. Lit in the accent colour while on.
+class RepeatButton extends StatelessWidget {
+  const RepeatButton({
+    super.key,
+    required this.controller,
+    required this.group,
+    this.iconSize,
+    this.compact = false,
+    this.rounded = false,
+  });
+  final SonosController controller;
+  final SonosGroup group;
+  final double? iconSize;
+  final bool compact;
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = controller.stateOf(group).repeat;
+    return _PlayModeButton(
+      on: on,
+      tooltip: on ? 'Repeat is on' : 'Repeat',
+      icon: rounded ? Icons.repeat_rounded : Icons.repeat,
+      iconSize: iconSize,
+      compact: compact,
+      onPressed: canChangePlayMode(controller, group)
+          ? () => controller.setPlayMode(group, repeat: !on)
+          : null,
+    );
+  }
+}
+
+class _PlayModeButton extends StatelessWidget {
+  const _PlayModeButton({
+    required this.on,
+    required this.tooltip,
+    required this.icon,
+    required this.iconSize,
+    required this.compact,
+    required this.onPressed,
+  });
+  final bool on;
+  final String tooltip;
+  final IconData icon;
+  final double? iconSize;
+  final bool compact;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      isSelected: on,
+      iconSize: iconSize,
+      visualDensity: compact ? VisualDensity.compact : null,
+      // Dimmed while off, so "on" stands out even where the accent colour
+      // is plain white.
+      color: on
+          ? scheme.primary
+          : scheme.onSurfaceVariant.withValues(alpha: 0.7),
+      icon: Stack(
+        alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
+        children: [
+          Icon(icon),
+          // A dot under the icon, so "on" doesn't rely on colour alone.
+          if (on)
+            Positioned(
+              bottom: -5,
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+      onPressed: onPressed,
+    );
+  }
+}
+
 /// Volume of a group: the speaker's own volume for a single room, otherwise
 /// the group volume (which keeps the balance between speakers).
 class GroupVolumeSlider extends StatelessWidget {

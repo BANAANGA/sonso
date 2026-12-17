@@ -131,8 +131,8 @@ the GTK 3 runtime, which most desktops have.
 ## What it does
 
 - **Finds your speakers** on the local network, or connect by IP address.
-- **Play and control**: play, pause, next, previous, and the play queue (tap a
-  track to jump to it), in every theme.
+- **Play and control**: play, pause, next, previous, shuffle, repeat, and the
+  play queue (tap a track to jump to it), in every theme.
 - **Volume**: group volume that keeps the balance between speakers, plus
   per-speaker volume and mute.
 - **Grouping**: choose which rooms play together, or use the **Group all /
@@ -167,7 +167,7 @@ the GTK 3 runtime, which most desktops have.
   | | Works with BluOS (Bluesound, NAD...) | Bose SoundTouch | Yamaha MusicCast |
   |---|---|---|---|
   | Now playing, play/pause, skip, volume, mute | ✓ | ✓ | ✓ |
-  | Shuffle and repeat (Winamp theme) | ✓ | ✓ | |
+  | Shuffle and repeat | ✓ | ✓ | |
   | Grouping, within the brand | ✓ | ✓ | |
   | Start music | Presets, inputs, and the library and streaming services set up on the player, with search | Presets and inputs | |
   | Queue | ✓ | | |

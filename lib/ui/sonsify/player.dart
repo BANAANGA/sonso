@@ -378,6 +378,11 @@ class NowPlayingPage extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
+                        ShuffleButton(
+                          controller: controller,
+                          group: g,
+                          iconSize: 28,
+                        ),
                         IconButton(
                           tooltip: 'Previous',
                           iconSize: 40,
@@ -402,6 +407,11 @@ class NowPlayingPage extends StatelessWidget {
                           iconSize: 40,
                           icon: const Icon(Icons.skip_next),
                           onPressed: canSkip ? () => controller.next(g) : null,
+                        ),
+                        RepeatButton(
+                          controller: controller,
+                          group: g,
+                          iconSize: 28,
                         ),
                       ],
                     ),

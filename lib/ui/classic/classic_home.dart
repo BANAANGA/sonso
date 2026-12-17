@@ -545,6 +545,7 @@ class _TransportBar extends StatelessWidget {
     final buttons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        ShuffleButton(controller: controller, group: group),
         IconButton(
           tooltip: 'Previous',
           iconSize: 30,
@@ -563,6 +564,7 @@ class _TransportBar extends StatelessWidget {
           icon: const Icon(Icons.skip_next),
           onPressed: canSkip ? () => controller.next(group) : null,
         ),
+        RepeatButton(controller: controller, group: group),
       ],
     );
     final volume = Row(

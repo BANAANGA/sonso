@@ -788,6 +788,7 @@ class _ModernPlayer extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
+                  ShuffleButton(controller: controller, group: g),
                   IconButton.outlined(
                     tooltip: 'Previous',
                     iconSize: 30,
@@ -809,6 +810,7 @@ class _ModernPlayer extends StatelessWidget {
                     icon: const Icon(Icons.skip_next),
                     onPressed: canSkip ? () => controller.next(g) : null,
                   ),
+                  RepeatButton(controller: controller, group: g),
                 ],
               ),
               const SizedBox(height: 8),
