@@ -71,6 +71,23 @@ unzip and run anywhere. To uninstall, use **Settings → Apps**.
 Updates: Sonso checks for a new version when it starts and offers to install
 it and restart.
 
+### Any Linux: install script
+
+Installs or updates Sonso for your user (no root needed), adds a `sonso`
+command and an app menu entry:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash
+```
+
+Sonso also updates itself: it checks when it starts, and **Settings → Check for
+updates** does it on request. Your settings (such as the Spotify Client ID)
+stay. You can also run the same command again to update. To remove it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash -s -- --uninstall
+```
+
 ### Arch Linux (pacman)
 
 The packages are signed. Trust the signing key once:
@@ -110,23 +127,6 @@ Each [release](https://github.com/BANAANGA/sonso/releases/latest) has
 `sonso-<version>-x86_64.rpm` (`sudo dnf install ./sonso-*.rpm`) and
 `sonso-<version>-x86_64.AppImage` (make it executable and run it). They need
 the GTK 3 runtime, which most desktops have.
-
-### Any Linux: install script
-
-Installs or updates Sonso for your user (no root needed), adds a `sonso`
-command and an app menu entry:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash
-```
-
-Sonso also updates itself: it checks when it starts, and **Settings → Check for
-updates** does it on request. Your settings (such as the Spotify Client ID)
-stay. You can also run the same command again to update. To remove it:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/BANAANGA/sonso/main/install-linux.sh | bash -s -- --uninstall
-```
 
 ## What it does
 
