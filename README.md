@@ -252,8 +252,10 @@ decoration; it moves while music plays.
 </p>
 
 **Prism**: the screen is a mosaic of coloured triangles, painted in the colours
-of the album that is playing, so the picture changes with the music. The cover
-hangs in a triangular frame and every room is a triangle tile.
+of the album that is playing, so the picture changes with the music. Everything
+else is a triangle too: the cover and the track form a diamond, the buttons fit
+together like tiles, the volume is a wedge, the rooms are a band of triangles and
+the panels have a zigzag edge.
 
 <p>
   <img src="docs/screenshots/prism-home.png" width="200" alt="Prism home">

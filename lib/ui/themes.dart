@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'prism/prism_shapes.dart';
+
 /// Built-in looks for the app.
 enum AppThemeId {
   standard,
@@ -198,16 +200,18 @@ ThemeData buildTheme(
       radius: 0,
       pills: false,
     ),
-    AppThemeId.prism => _custom(
-      brightness: Brightness.dark,
-      background: const Color(0xFF14101C),
-      card: const Color(0xFF231C30),
-      accent: const Color(0xFFFF4D8D),
-      onAccent: const Color(0xFF14101C),
-      text: const Color(0xFFFFFFFF),
-      mutedText: const Color(0xFFB9B0C8),
-      radius: 4,
-      pills: false,
+    AppThemeId.prism => prismShapes(
+      _custom(
+        brightness: Brightness.dark,
+        background: const Color(0xFF14101C),
+        card: const Color(0xFF231C30),
+        accent: const Color(0xFFFF4D8D),
+        onAccent: const Color(0xFF14101C),
+        text: const Color(0xFFFFFFFF),
+        mutedText: const Color(0xFFB9B0C8),
+        radius: 4,
+        pills: false,
+      ),
     ),
     AppThemeId.nerd => _custom(
       brightness: Brightness.dark,
