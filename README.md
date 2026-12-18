@@ -4,7 +4,11 @@
 
 A fast, simple controller for the Sonos speakers you already have. Play music,
 change the volume, group rooms and look at the queue, in the look you like.
-Runs on **Android, Windows, macOS and Linux**.
+Runs on **Android, Windows, macOS and Linux**. It also works with BluOS, Bose
+SoundTouch and Yamaha MusicCast speakers.
+
+**Website: [sonso.app](https://sonso.app)**, with screenshots of every theme
+and the downloads.
 
 > **Sonso is not a replacement for the Sonos app.** It only controls speakers
 > that are already set up. It cannot set up or add speakers, join them to your
