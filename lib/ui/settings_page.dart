@@ -378,6 +378,8 @@ class _ModePicker extends StatelessWidget {
       title: const Text('Light or dark'),
       subtitle: darkOnly
           ? const Text('This theme is always dark')
+          : themeInfo[settings.theme]!.darkByDefault
+          ? const Text('This theme is dark unless you pick Light')
           : const Text('System follows your device setting'),
       trailing: SegmentedButton<ThemeMode>(
         showSelectedIcon: false,

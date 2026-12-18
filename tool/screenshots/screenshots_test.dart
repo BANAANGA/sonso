@@ -27,6 +27,7 @@ import 'package:sonso/ui/s2/s2_home.dart';
 import 'package:sonso/ui/settings_page.dart';
 import 'package:sonso/sonos/diagnostics.dart';
 import 'package:sonso/ui/nerd/nerd_home.dart';
+import 'package:sonso/ui/nerd2/nerd2_home.dart';
 import 'package:sonso/ui/winamp/winamp_home.dart';
 import 'package:sonso/ui/orbit/orbit_home.dart';
 import 'package:sonso/ui/prism/prism_home.dart';
@@ -385,6 +386,41 @@ void main() {
       HomePage(controller: c, settings: AppSettings()),
     );
   });
+
+  for (final (name, desktop) in const [
+    ('nerd2-home', false),
+    ('nerd2-desktop', true),
+  ]) {
+    testWidgets(name, (t) async {
+      final c = demoController();
+      for (final g in c.groups) {
+        c.eq[g.coordinatorUuid] = SpeakerEq(
+          bass: g.label.length % 3,
+          treble: -(g.label.length % 2),
+          loudness: true,
+        );
+      }
+      await _shoot(
+        t,
+        name,
+        AppThemeId.nerd2,
+        Brightness.dark,
+        Nerd2Home(
+          controller: c,
+          settings: AppSettings(),
+          probe: _DemoProbe(),
+          pollEvery: const Duration(milliseconds: 50),
+        ),
+        desktop: desktop,
+        animated: true,
+        then: () async {
+          for (var i = 0; i < 16; i++) {
+            await t.pump(const Duration(milliseconds: 120));
+          }
+        },
+      );
+    });
+  }
 
   testWidgets('Nerd home', (t) async {
     final c = demoController();
@@ -850,7 +886,10 @@ class _DemoProbe extends NetworkProbe {
       ..connection = wired ? 'Ethernet' : 'WiFi'
       ..wifiChannel = wired ? null : 11
       ..noiseFloorDbm = wired ? null : -101
-      ..peers = wired ? [] : [const PeerSignal(mac: 'x', from: 47, to: 40)];
+      ..peers = wired ? [] : [const PeerSignal(mac: 'x', from: 47, to: 40)]
+      ..frequencyMhz = wired ? null : 2462
+      ..activeInterface = wired ? 'eth0' : 'ath0'
+      ..model = const ['Era 100', 'Arc', 'Five', 'One SL'][d.ip.hashCode % 4];
   }
 
   @override

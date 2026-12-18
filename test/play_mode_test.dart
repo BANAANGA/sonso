@@ -7,6 +7,7 @@ import 'package:sonso/ui/classic/classic_home.dart';
 import 'package:sonso/ui/home_page.dart';
 import 'package:sonso/ui/modern/modern_home.dart';
 import 'package:sonso/ui/nerd/nerd_home.dart';
+import 'package:sonso/ui/nerd2/nerd2_home.dart';
 import 'package:sonso/ui/orbit/orbit_home.dart';
 import 'package:sonso/ui/prism/prism_home.dart';
 import 'package:sonso/ui/s2/s2_home.dart';
@@ -94,6 +95,7 @@ void main() {
     'sonsify': (c) => SonsifyHome(controller: c),
     'winamp': (c) => WinampHome(controller: c),
     'nerd': (c) => NerdHome(controller: c, probe: _NoNetwork()),
+    'nerd2': (c) => Nerd2Home(controller: c, probe: _NoNetwork()),
     'orbit': (c) => OrbitHome(controller: c),
     'modern': (c) => ModernHome(controller: c),
     's2': (c) => S2Home(controller: c),

@@ -243,6 +243,18 @@ to 1.1.1.1 and times it; nothing is sent.
   <img src="docs/screenshots/nerd-home.png" width="200" alt="Nerd home">
 </p>
 
+**Nerd v2**: the same details as Nerd in a modern dashboard. Tiles at the top
+show the internet, Spotify's API and status, and how fast the speakers answer.
+Each room is a card with what is playing, its controls and a grid of details:
+link, response time, Wi-Fi signal, download and upload with small graphs, model
+and firmware, bass and treble, and the speakers in the group. Dark unless you
+pick Light in Settings.
+
+<p>
+  <img src="docs/screenshots/nerd2-home.png" width="200" alt="Nerd v2 home">
+  <img src="docs/screenshots/nerd2-desktop.png" width="420" alt="Nerd v2 on a desktop">
+</p>
+
 **Winamp**: small metal windows with a green LED display, a spectrum, round
 transport buttons, a room list and a playlist editor. The spectrum is
 decoration; it moves while music plays.

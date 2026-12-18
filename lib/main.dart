@@ -14,6 +14,7 @@ import 'ui/home_page.dart';
 import 'ui/modern/modern_home.dart';
 import 'ui/s2/s2_home.dart';
 import 'ui/nerd/nerd_home.dart';
+import 'ui/nerd2/nerd2_home.dart';
 import 'ui/winamp/winamp_home.dart';
 import 'ui/orbit/orbit_home.dart';
 import 'ui/prism/prism_home.dart';
@@ -137,9 +138,7 @@ class _SonsoAppState extends State<SonsoApp> {
             accent: settings.accentColor,
             background: settings.backgroundColor,
           ),
-          themeMode: themeInfo[id]!.darkOnly
-              ? ThemeMode.dark
-              : settings.themeMode,
+          themeMode: effectiveThemeMode(id, settings.themeMode),
           // Every theme but the default brings its own interface.
           home: switch (id) {
             AppThemeId.spotify => SonsifyHome(
@@ -148,6 +147,11 @@ class _SonsoAppState extends State<SonsoApp> {
               settings: settings,
             ),
             AppThemeId.winamp => WinampHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.nerd2 => Nerd2Home(
               controller: controller,
               spotify: spotify,
               settings: settings,

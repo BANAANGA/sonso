@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../settings/app_settings.dart';
@@ -13,6 +11,7 @@ import '../home_page.dart';
 import '../music_sources.dart';
 import '../player_common.dart';
 import '../settings_page.dart';
+import 'telemetry.dart';
 
 const _mono = TextStyle(
   fontFamily: 'monospace',
@@ -47,29 +46,14 @@ class NerdHome extends StatefulWidget {
   State<NerdHome> createState() => _NerdHomeState();
 }
 
-class _Reading {
-  /// The last half minute or so of readings. Speakers fetch music in bursts,
-  /// so only an average over a while says something about the bitrate.
-  final samples = <LinkSample>[];
-  LinkSample? get last => samples.lastOrNull;
-  LinkRate? rate;
-  ZpInfo? zp;
-  SpeakerInfo? info;
-  int? latencyMs;
-  final rxHistory = <double>[];
-}
-
 class _NerdHomeState extends State<NerdHome> {
   final _active = ActiveRoom();
-  final _readings = <String, _Reading>{};
-  final _netHistory = <int>[];
-  bool _netUp = true;
-  final _spotifyHistory = <int>[];
-  bool _spotifyUp = true;
-  SpotifyStatus? _spotifyStatus;
-  Timer? _timer;
+  late final _t = Telemetry(
+    controller: widget.controller,
+    probe: widget.probe,
+    pollEvery: widget.pollEvery,
+  );
   SpotifySession? _session;
-  bool _polling = false;
 
   SonosController get c => widget.controller;
 
@@ -81,93 +65,15 @@ class _NerdHomeState extends State<NerdHome> {
       _session = SpotifySession(auth, api: widget.spotifyApi);
     }
     c.loadFavorites();
-    _poll();
-    _timer = Timer.periodic(widget.pollEvery, (_) => _poll());
+    _t.start();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _t.dispose();
     _session?.dispose();
     _active.dispose();
     super.dispose();
-  }
-
-  int _tick = 0;
-
-  Future<void> _poll() async {
-    if (_polling) return;
-    _polling = true;
-    try {
-      final groups = List<SonosGroup>.of(c.groups);
-      await Future.wait([
-        for (final g in groups) _readGroup(g),
-        // The internet is checked less often than the speakers.
-        if (_tick % 3 == 0) _readInternet(),
-        if (_tick % 3 == 0) _readSpotifyLatency(),
-        // The status page changes slowly: about once a minute.
-        if (_tick % 20 == 0) _readSpotifyStatus(),
-      ]);
-      _tick++;
-      if (mounted) setState(() {});
-    } finally {
-      _polling = false;
-    }
-  }
-
-  Future<void> _readGroup(SonosGroup g) async {
-    final ip = g.coordinator.ip;
-    final r = _readings.putIfAbsent(g.coordinatorUuid, _Reading.new);
-    final sample = await widget.probe.sample(ip);
-    r.zp ??= await widget.probe.info(ip);
-    // Signal and channel change slowly: refresh them every few polls.
-    if (r.info == null || _tick % 10 == 0) {
-      final dev =
-          c.devices.where((d) => d.ip == ip).firstOrNull ??
-          SonosDevice(
-            uuid: g.coordinatorUuid,
-            room: g.coordinator.name,
-            ip: ip,
-            role: 'Room',
-          );
-      r.info = await widget.probe.speakerInfo(dev);
-    }
-    if (sample == null) {
-      r.latencyMs = null;
-      return;
-    }
-    final prev = r.last;
-    r.samples.add(sample);
-    if (r.samples.length > 11) r.samples.removeAt(0);
-    r.latencyMs = sample.latencyMs;
-    if (prev != null) {
-      r.rate = linkRate(r.samples.first, sample);
-      r.rxHistory.add(linkRate(prev, sample)?.rxKbps ?? 0);
-      if (r.rxHistory.length > 24) r.rxHistory.removeAt(0);
-    }
-  }
-
-  Future<void> _readSpotifyLatency() async {
-    final ms = await widget.probe.spotifyLatencyMs();
-    _spotifyUp = ms != null;
-    if (ms != null) {
-      _spotifyHistory.add(ms);
-      if (_spotifyHistory.length > 24) _spotifyHistory.removeAt(0);
-    }
-  }
-
-  Future<void> _readSpotifyStatus() async {
-    // Keep the last answer when the page can't be reached.
-    _spotifyStatus = await widget.probe.spotifyStatus() ?? _spotifyStatus;
-  }
-
-  Future<void> _readInternet() async {
-    final ms = await widget.probe.internetLatencyMs();
-    _netUp = ms != null;
-    if (ms != null) {
-      _netHistory.add(ms);
-      if (_netHistory.length > 24) _netHistory.removeAt(0);
-    }
   }
 
   void _openSettings() => Navigator.of(context).push(
@@ -199,7 +105,7 @@ class _NerdHomeState extends State<NerdHome> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([c, _active]),
+      listenable: Listenable.merge([c, _active, _t]),
       builder: (context, _) {
         final active = _active.resolve(c);
         return Scaffold(
@@ -210,11 +116,11 @@ class _NerdHomeState extends State<NerdHome> {
                 children: [
                   _Header(
                     controller: c,
-                    netUp: _netUp,
-                    netHistory: _netHistory,
-                    spotifyUp: _spotifyUp,
-                    spotifyHistory: _spotifyHistory,
-                    spotifyStatus: _spotifyStatus,
+                    netUp: _t.netUp,
+                    netHistory: _t.netHistory,
+                    spotifyUp: _t.spotifyUp,
+                    spotifyHistory: _t.spotifyHistory,
+                    spotifyStatus: _t.spotifyStatus,
                     onMusic: c.groups.isEmpty ? null : _music,
                     onSettings: widget.settings == null ? null : _openSettings,
                   ),
@@ -228,7 +134,7 @@ class _NerdHomeState extends State<NerdHome> {
                                 _Panel(
                                   controller: c,
                                   group: g,
-                                  reading: _readings[g.coordinatorUuid],
+                                  reading: _t.of(g),
                                   selected:
                                       g.coordinatorUuid ==
                                       active?.coordinatorUuid,
@@ -266,12 +172,7 @@ String spark(List<num> values, {num? max}) {
   ].join();
 }
 
-String _kbps(double? v) {
-  if (v == null) return '--';
-  return v >= 1000
-      ? '${(v / 1000).toStringAsFixed(1)} Mbit/s'
-      : '${v.round()} kbit/s';
-}
+String _kbps(double? v) => formatKbps(v);
 
 class _Header extends StatelessWidget {
   const _Header({
@@ -376,7 +277,7 @@ class _Panel extends StatelessWidget {
   });
   final SonosController controller;
   final SonosGroup group;
-  final _Reading? reading;
+  final RoomReading? reading;
   final bool selected;
   final VoidCallback onSelect;
 

@@ -13,6 +13,7 @@ enum AppThemeId {
   nerd,
   winamp,
   prism,
+  nerd2,
 }
 
 class AppThemeInfo {
@@ -21,6 +22,7 @@ class AppThemeInfo {
     required this.description,
     required this.swatch,
     this.darkOnly = false,
+    this.darkByDefault = false,
   });
   final String name;
   final String description;
@@ -30,6 +32,9 @@ class AppThemeInfo {
 
   /// Ignores the light/dark setting.
   final bool darkOnly;
+
+  /// Dark when the setting is System; Light still makes it light.
+  final bool darkByDefault;
 }
 
 const themeInfo = <AppThemeId, AppThemeInfo>{
@@ -84,7 +89,21 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
     swatch: [Color(0xFF14101C), Color(0xFFFFB020), Color(0xFFFF3D7F)],
     darkOnly: true,
   ),
+  AppThemeId.nerd2: AppThemeInfo(
+    name: 'Nerd v2',
+    description: 'Modern dashboard with live network details',
+    swatch: [Color(0xFF0B0E14), Color(0xFF141924), Color(0xFF7C8CFF)],
+    darkByDefault: true,
+  ),
 };
+
+/// The light/dark mode theme [id] uses when the user picked [mode].
+ThemeMode effectiveThemeMode(AppThemeId id, ThemeMode mode) {
+  final info = themeInfo[id]!;
+  if (info.darkOnly) return ThemeMode.dark;
+  if (info.darkByDefault && mode == ThemeMode.system) return ThemeMode.dark;
+  return mode;
+}
 
 /// Colours the user picked in Settings; they win over the theme's own.
 class _Overrides {
@@ -213,6 +232,32 @@ ThemeData buildTheme(
         pills: false,
       ),
     ),
+    AppThemeId.nerd2 =>
+      dark
+          ? _custom(
+              brightness: Brightness.dark,
+              background: const Color(0xFF0B0E14),
+              card: const Color(0xFF131824),
+              accent: const Color(0xFF7C8CFF),
+              onAccent: const Color(0xFF0B0E14),
+              text: const Color(0xFFE6E9F2),
+              mutedText: const Color(0xFF8B93A7),
+              radius: 16,
+              pills: true,
+              tertiary: const Color(0xFF4FD1C5),
+            )
+          : _custom(
+              brightness: Brightness.light,
+              background: const Color(0xFFF4F6FB),
+              card: const Color(0xFFFFFFFF),
+              accent: const Color(0xFF4A5BE0),
+              onAccent: const Color(0xFFFFFFFF),
+              text: const Color(0xFF111522),
+              mutedText: const Color(0xFF5F6779),
+              radius: 16,
+              pills: true,
+              tertiary: const Color(0xFF13968A),
+            ),
     AppThemeId.nerd => _custom(
       brightness: Brightness.dark,
       background: const Color(0xFF000000),
@@ -263,6 +308,7 @@ ThemeData _custom({
   required bool pills,
   Color? appBar,
   Color? onAppBar,
+  Color? tertiary,
 }) {
   final o = _overrides;
   if (o.accent != null) {
@@ -287,6 +333,7 @@ ThemeData _custom({
     onPrimary: onAccent,
     secondary: accent,
     onSecondary: onAccent,
+    tertiary: tertiary ?? base.tertiary,
     surface: background,
     onSurface: text,
     onSurfaceVariant: mutedText,
