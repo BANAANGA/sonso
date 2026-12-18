@@ -263,7 +263,7 @@ class _NameDialogState extends State<_NameDialog> {
       decoration: const InputDecoration(
         labelText: 'Name',
         hintText: 'Dinner',
-        helperText: 'Saves the ticked rooms and their volumes now',
+        helperText: 'Ticked rooms and volumes',
       ),
       onSubmitted: (v) => Navigator.pop(context, v),
     ),

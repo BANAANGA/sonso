@@ -344,6 +344,9 @@ object Sonos {
         c.doOutput = true
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
         c.setRequestProperty("SOAPACTION", "\"$urn#$action\"")
+        // A fresh connection each time: Android silently sends a request
+        // again over a stale kept-alive one, and "Next" must not skip twice.
+        c.setRequestProperty("Connection", "close")
         c.outputStream.use { it.write(body.toByteArray()) }
         if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null
     } catch (e: Exception) {
