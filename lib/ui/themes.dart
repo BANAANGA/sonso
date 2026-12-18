@@ -10,6 +10,7 @@ enum AppThemeId {
   orbit,
   nerd,
   winamp,
+  prism,
 }
 
 class AppThemeInfo {
@@ -73,6 +74,12 @@ const themeInfo = <AppThemeId, AppThemeInfo>{
     name: 'Winamp',
     description: 'Metal windows, green LEDs and a spectrum',
     swatch: [Color(0xFF232330), Color(0xFF3A3C4C), Color(0xFF00E000)],
+    darkOnly: true,
+  ),
+  AppThemeId.prism: AppThemeInfo(
+    name: 'Prism',
+    description: 'Colourful triangles in the colours of the album',
+    swatch: [Color(0xFF14101C), Color(0xFFFFB020), Color(0xFFFF3D7F)],
     darkOnly: true,
   ),
 };
@@ -189,6 +196,17 @@ ThemeData buildTheme(
       text: const Color(0xFFE8E8F0),
       mutedText: const Color(0xFF9A9CB0),
       radius: 0,
+      pills: false,
+    ),
+    AppThemeId.prism => _custom(
+      brightness: Brightness.dark,
+      background: const Color(0xFF14101C),
+      card: const Color(0xFF231C30),
+      accent: const Color(0xFFFF4D8D),
+      onAccent: const Color(0xFF14101C),
+      text: const Color(0xFFFFFFFF),
+      mutedText: const Color(0xFFB9B0C8),
+      radius: 4,
       pills: false,
     ),
     AppThemeId.nerd => _custom(

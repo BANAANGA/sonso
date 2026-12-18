@@ -11,6 +11,7 @@ import 'package:sonso/ui/music_page.dart';
 import 'package:sonso/ui/nerd/nerd_home.dart';
 import 'package:sonso/ui/group_sheet.dart';
 import 'package:sonso/ui/orbit/orbit_home.dart';
+import 'package:sonso/ui/prism/prism_home.dart';
 import 'package:sonso/ui/player_music.dart';
 import 'package:sonso/ui/s2/s2_home.dart';
 import 'package:sonso/ui/sonsify/sonsify_home.dart';
@@ -100,6 +101,7 @@ void main() {
     'modern': (c) => ModernHome(controller: c),
     's2': (c) => S2Home(controller: c),
     'classic': (c) => ClassicHome(controller: c),
+    'prism': (c) => PrismHome(controller: c),
   };
   for (final MapEntry(key: name, value: home) in homes.entries) {
     for (final size in const [Size(390, 800), Size(1280, 800)]) {

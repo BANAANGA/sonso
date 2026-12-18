@@ -16,6 +16,7 @@ import 'ui/s2/s2_home.dart';
 import 'ui/nerd/nerd_home.dart';
 import 'ui/winamp/winamp_home.dart';
 import 'ui/orbit/orbit_home.dart';
+import 'ui/prism/prism_home.dart';
 import 'ui/sonsify/sonsify_home.dart';
 import 'ui/play_link_sheet.dart';
 import 'ui/themes.dart';
@@ -152,6 +153,11 @@ class _SonsoAppState extends State<SonsoApp> {
               settings: settings,
             ),
             AppThemeId.nerd => NerdHome(
+              controller: controller,
+              spotify: spotify,
+              settings: settings,
+            ),
+            AppThemeId.prism => PrismHome(
               controller: controller,
               spotify: spotify,
               settings: settings,

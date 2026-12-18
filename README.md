@@ -251,6 +251,15 @@ decoration; it moves while music plays.
   <img src="docs/screenshots/winamp-home.png" width="200" alt="Winamp home">
 </p>
 
+**Prism**: the screen is a mosaic of coloured triangles, painted in the colours
+of the album that is playing, so the picture changes with the music. The cover
+hangs in a triangular frame and every room is a triangle tile.
+
+<p>
+  <img src="docs/screenshots/prism-home.png" width="200" alt="Prism home">
+  <img src="docs/screenshots/prism-desktop.png" width="420" alt="Prism on a desktop">
+</p>
+
 The screenshots show made-up demo rooms and tracks.
 
 ## About Spotify

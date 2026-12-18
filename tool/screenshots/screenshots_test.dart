@@ -29,6 +29,7 @@ import 'package:sonso/sonos/diagnostics.dart';
 import 'package:sonso/ui/nerd/nerd_home.dart';
 import 'package:sonso/ui/winamp/winamp_home.dart';
 import 'package:sonso/ui/orbit/orbit_home.dart';
+import 'package:sonso/ui/prism/prism_home.dart';
 import 'package:sonso/ui/sonsify/sonsify_home.dart';
 import 'package:sonso/ui/speakers_info_page.dart';
 import 'package:sonso/ui/themes.dart';
@@ -441,6 +442,33 @@ void main() {
       animated: true,
     );
   });
+
+  for (final desktop in [false, true]) {
+    testWidgets('Prism home${desktop ? ' desktop' : ''}', (t) async {
+      final c = demoController();
+      final auth = _DemoAuth();
+      await _shoot(
+        t,
+        desktop ? 'prism-desktop' : 'prism-home',
+        AppThemeId.prism,
+        Brightness.dark,
+        PrismHome(
+          controller: c,
+          spotify: auth,
+          settings: AppSettings(),
+          spotifyApi: _DemoSpotifyApi(auth),
+        ),
+        desktop: desktop,
+        // Reading the colours from the cover takes real time.
+        then: () async {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(seconds: 2)),
+          );
+          await t.pump(const Duration(seconds: 1));
+        },
+      );
+    });
+  }
 
   testWidgets('Sonsify home', (t) async {
     final c = demoController();
