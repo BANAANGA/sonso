@@ -1,0 +1,1 @@
+Sonso theme on phones: room and track use the full width, with Music, Queue, Sound and Group in a labelled strip at the bottom of each card

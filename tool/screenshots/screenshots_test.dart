@@ -700,7 +700,10 @@ void main() {
       Brightness.light,
       HomePage(controller: c, settings: AppSettings()),
       then: () async {
-        await t.tap(find.byTooltip('Sound & settings').at(2)); // Living Room
+        final sound = find.byTooltip('Sound & settings').at(2); // Living Room
+        await t.ensureVisible(sound);
+        await t.pumpAndSettle();
+        await t.tap(sound);
         await t.pumpAndSettle();
         c.extras['D1'] = RoomExtras()
           ..homeTheater = HomeTheaterSettings(
