@@ -749,6 +749,11 @@ void main() {
           )
           ..sub = SubSettings(enabled: true, level: 3);
         c.extras['D2'] = RoomExtras();
+        // Read from the speakers in the app; the timer stays off so the
+        // picture doesn't change with the clock.
+        for (final g in c.groups) {
+          c.crossfade[g.coordinatorUuid] = true;
+        }
         c.setNightMode(living, true);
         await t.pumpAndSettle();
         await t.tap(find.text('Living Room'));

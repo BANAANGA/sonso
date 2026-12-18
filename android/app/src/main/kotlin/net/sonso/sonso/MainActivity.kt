@@ -1,6 +1,9 @@
 package net.sonso.sonso
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,6 +15,8 @@ class MainActivity : FlutterActivity() {
     private var initialShare: String? = null
     private var volume: MethodChannel? = null
     private var captureVolume = false
+    private var nowPlaying: MethodChannel? = null
+    private var askedForNotifications = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -26,6 +31,24 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        nowPlaying = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sonso/nowplaying").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method == "update") {
+                    val m = call.arguments as? Map<*, *>
+                    val s = if (m == null) {
+                        NowPlaying.load(this)?.copy(notify = false)
+                    } else {
+                        NowPlayingState.fromMap(m, NowPlaying.now())
+                    }
+                    if (s?.notify == true) askForNotifications()
+                    NowPlaying.publish(this, s)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+        NowPlaying.onChanged = { nowPlaying?.invokeMethod("changed", null) }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sonso/share").also {
             it.setMethodCallHandler { call, result ->
                 if (call.method == "initial") {
@@ -36,6 +59,23 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        NowPlaying.onChanged = null
+        nowPlaying = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** Android 13 and later ask once before Sonso may show its notification. */
+    private fun askForNotifications() {
+        if (askedForNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        askedForNotifications = true
+        val prefs = getSharedPreferences("now_playing", MODE_PRIVATE)
+        if (prefs.getBoolean("asked", false)) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        prefs.edit().putBoolean("asked", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
     }
 
     /** Sends the phone's volume buttons to Flutter while it asks for them. */

@@ -24,6 +24,10 @@ class AppSettings extends ChangeNotifier {
   /// Android: the phone's volume buttons change the speakers' volume.
   bool volumeKeys = true;
 
+  /// Android: playback controls in the notification and on the lock screen.
+  bool mediaControls = true;
+
+  static const _mediaControlsKey = 'media_controls';
   static const _volumeKeysKey = 'volume_keys';
   static const _linkKey = 'show_link_paste';
   static const _accentKey = 'accent_color';
@@ -44,6 +48,7 @@ class AppSettings extends ChangeNotifier {
     showFavorites = p.getBool(_favoritesKey) ?? false;
     showLinkPaste = p.getBool(_linkKey) ?? false;
     volumeKeys = p.getBool(_volumeKeysKey) ?? true;
+    mediaControls = p.getBool(_mediaControlsKey) ?? true;
     accentColor = p.getInt(_accentKey);
     backgroundColor = p.getInt(_backgroundKey);
     notifyListeners();
@@ -54,6 +59,15 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool(
       _volumeKeysKey,
+      value,
+    );
+  }
+
+  Future<void> setMediaControls(bool value) async {
+    mediaControls = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(
+      _mediaControlsKey,
       value,
     );
   }

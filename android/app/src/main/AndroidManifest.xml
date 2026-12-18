@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <!-- The playback notification (what plays, with play, pause and skip). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Sonso"
         android:usesCleartextTraffic="true"
@@ -44,6 +46,17 @@
             <!-- The app_links package handles links, not Flutter's router. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
+        <!-- Buttons of the playback notification and the widget. -->
+        <receiver android:name=".ControlReceiver" android:exported="false"/>
+        <!-- Home screen widget: what plays, with play, pause and skip. -->
+        <receiver android:name=".NowPlayingWidget" android:exported="true"
+            android:label="Sonso">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_widget"/>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

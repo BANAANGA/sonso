@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name_widget">Sonso</string>
+    <string name="widget_description">What your room plays, with play, pause and skip</string>
+    <string name="widget_empty">Open Sonso to pick a room</string>
+    <string name="widget_art">Album art</string>
+    <string name="widget_play">Play or pause</string>
+    <string name="widget_previous">Previous</string>
+    <string name="widget_next">Next</string>
+</resources>

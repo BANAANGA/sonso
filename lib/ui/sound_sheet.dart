@@ -22,6 +22,7 @@ Future<void> showSoundSheet(
   }
   controller.loadEq(group.members);
   controller.loadExtras(group.members);
+  controller.loadPlayback(group);
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
@@ -210,7 +211,18 @@ class _SoundSheet extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            Flexible(child: SingleChildScrollView(child: body)),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _PlaybackControls(controller: controller, group: group),
+                    const Divider(height: 24),
+                    body,
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -240,6 +252,98 @@ class _SoundSheet extends StatelessWidget {
 }
 
 String _signed(int v) => v > 0 ? '+$v' : '$v';
+
+/// Sleep timer and crossfade: they belong to the group, not to a speaker.
+class _PlaybackControls extends StatelessWidget {
+  const _PlaybackControls({required this.controller, required this.group});
+  final SonosController controller;
+  final SonosGroup group;
+
+  static const _choices = [
+    Duration(minutes: 15),
+    Duration(minutes: 30),
+    Duration(minutes: 45),
+    Duration(hours: 1),
+    Duration(hours: 2),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final left = controller.sleepLeft(group);
+    final fade = controller.crossfade[group.coordinatorUuid];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.bedtime_outlined, size: 20, color: theme.hintColor),
+            const SizedBox(width: 8),
+            Text('Sleep timer', style: theme.textTheme.titleSmall),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                left == null ? 'Off' : sleepStatus(left, DateTime.now()),
+                key: const Key('sleep-status'),
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: left == null
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('Off'),
+              selected: left == null,
+              onSelected: (_) => controller.setSleepTimer(group, null),
+            ),
+            for (final d in _choices)
+              ActionChip(
+                label: Text(sleepChoice(d)),
+                onPressed: () => controller.setSleepTimer(group, d),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.compare_arrows),
+          title: const Text('Crossfade'),
+          subtitle: const Text('Blend the end of a song into the next'),
+          value: fade ?? false,
+          onChanged: fade == null
+              ? null
+              : (v) => controller.setCrossfade(group, v),
+        ),
+      ],
+    );
+  }
+}
+
+/// "15 min", "1 hour", "2 hours".
+String sleepChoice(Duration d) => d.inMinutes < 60
+    ? '${d.inMinutes} min'
+    : '${d.inHours} hour${d.inHours == 1 ? '' : 's'}';
+
+/// "Stops at 23:45 · 23 min left".
+String sleepStatus(Duration left, DateTime now) {
+  final end = now.add(left);
+  final hh = end.hour.toString().padLeft(2, '0');
+  final mm = end.minute.toString().padLeft(2, '0');
+  final mins = (left.inSeconds / 60).ceil();
+  final rest = mins < 60
+      ? '$mins min left'
+      : '${mins ~/ 60} h ${(mins % 60).toString().padLeft(2, '0')} min left';
+  return 'Stops at $hh:$mm · $rest';
+}
 
 class _EqControls extends StatelessWidget {
   const _EqControls({

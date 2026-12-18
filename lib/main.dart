@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'settings/app_settings.dart';
 
+import 'share/now_playing.dart';
 import 'share/share_receiver.dart';
 import 'share/volume_keys.dart';
 import 'sonos/sonos_controller.dart';
@@ -48,10 +49,14 @@ class _SonsoAppState extends State<SonsoApp> {
   void initState() {
     super.initState();
     controller.start();
+    controller.presets.load();
     settings.addListener(_syncSettings);
     controller.addListener(_syncVolumeKeys);
     settings.addListener(_syncVolumeKeys);
     _volumeKeys.start();
+    controller.addListener(_syncNowPlaying);
+    settings.addListener(_syncNowPlaying);
+    _nowPlaying.start();
     _startSettingsAndSpotify();
     _shareSub = shares.shares.listen(_onShared);
     shares.start();
@@ -68,6 +73,22 @@ class _SonsoAppState extends State<SonsoApp> {
     );
   }
 
+  late final _nowPlaying = NowPlayingBridge(onChanged: controller.refresh);
+
+  void _syncNowPlaying() {
+    // Wait for the saved settings, or a switched-off notification flashes.
+    if (!_settingsLoaded) return;
+    _nowPlaying.push(
+      nowPlayingPayload(
+        controller,
+        notify: settings.mediaControls,
+        volumeKeys: settings.volumeKeys,
+      ),
+    );
+  }
+
+  bool _settingsLoaded = false;
+
   late final _volumeKeys = VolumeKeys(onStep: (n) => controller.nudgeVolume(n));
 
   void _syncVolumeKeys() =>
@@ -80,6 +101,8 @@ class _SonsoAppState extends State<SonsoApp> {
 
   Future<void> _startSettingsAndSpotify() async {
     await settings.load();
+    _settingsLoaded = true;
+    _syncNowPlaying();
     spotify.restoreClientId(settings.spotifyClientId);
     await spotify.init();
   }
@@ -111,6 +134,8 @@ class _SonsoAppState extends State<SonsoApp> {
     settings.removeListener(_syncSettings);
     settings.removeListener(_syncVolumeKeys);
     controller.removeListener(_syncVolumeKeys);
+    controller.removeListener(_syncNowPlaying);
+    settings.removeListener(_syncNowPlaying);
     settings.dispose();
     super.dispose();
   }

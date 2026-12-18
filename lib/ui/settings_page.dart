@@ -80,10 +80,21 @@ class SettingsPage extends StatelessWidget {
                 title: const Text('Volume buttons control the speakers'),
                 subtitle: const Text(
                   'While Sonso is open, the side buttons change the volume of '
-                  'the selected room instead of the phone.',
+                  'the selected room instead of the phone. With the notification '
+                  'on, also from the lock screen.',
                 ),
                 value: settings.volumeKeys,
                 onChanged: settings.setVolumeKeys,
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_outlined),
+                title: const Text('Controls in notification'),
+                subtitle: const Text(
+                  'Play, pause and skip from the notification and the lock '
+                  'screen, also with Sonso closed. Sonos speakers only.',
+                ),
+                value: settings.mediaControls,
+                onChanged: settings.setMediaControls,
               ),
             ],
             const Divider(height: 32),

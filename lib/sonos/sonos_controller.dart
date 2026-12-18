@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../settings/room_presets.dart';
+
 import 'discovery.dart';
 import 'models.dart';
 import 'library.dart';
@@ -650,6 +652,60 @@ class SonosController extends ChangeNotifier {
     }
   }
 
+  // ---------------- Sleep timer & crossfade ----------------
+
+  /// When each group's sleep timer stops the music, by coordinator uuid.
+  /// Missing: not loaded yet; null: the timer is off. Loaded by
+  /// [loadPlayback].
+  final Map<String, DateTime?> sleepEnds = {};
+
+  /// Crossfade per group, by coordinator uuid; loaded by [loadPlayback].
+  final Map<String, bool> crossfade = {};
+
+  /// Time left before [g] stops, or null when no sleep timer runs.
+  Duration? sleepLeft(SonosGroup g) {
+    final end = sleepEnds[g.coordinatorUuid];
+    if (end == null) return null;
+    final left = end.difference(DateTime.now());
+    return left.isNegative ? null : left;
+  }
+
+  /// Reads the sleep timer and crossfade of [g] from its speakers.
+  Future<void> loadPlayback(SonosGroup g) async {
+    if (!isSonos(g)) return;
+    final ip = g.coordinator.ip;
+    final id = g.coordinatorUuid;
+    try {
+      final r = await Future.wait<Object?>([
+        SonosApi.getSleepTimer(ip),
+        SonosApi.getCrossfade(ip),
+      ]);
+      final left = r[0] as Duration?;
+      sleepEnds[id] = left == null ? null : DateTime.now().add(left);
+      crossfade[id] = r[1] as bool;
+      notifyListeners();
+    } catch (_) {
+      // Leave the controls as they are; the speaker may be asleep.
+    }
+  }
+
+  /// Stops [g] after [after], or switches the timer off when null.
+  Future<void> setSleepTimer(SonosGroup g, Duration? after) async {
+    if (!isSonos(g)) return;
+    sleepEnds[g.coordinatorUuid] = after == null
+        ? null
+        : DateTime.now().add(after);
+    notifyListeners();
+    await _run(() => SonosApi.setSleepTimer(g.coordinator.ip, after));
+  }
+
+  Future<void> setCrossfade(SonosGroup g, bool on) async {
+    if (!isSonos(g)) return;
+    crossfade[g.coordinatorUuid] = on;
+    notifyListeners();
+    await _run(() => SonosApi.setCrossfade(g.coordinator.ip, on));
+  }
+
   // ---------------- Home theater, sub & device switches ----------------
 
   /// Per speaker uuid, loaded on demand by [loadExtras].
@@ -953,6 +1009,82 @@ class SonosController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  // ---------------- Room presets ----------------
+
+  /// Saved room presets; main loads them from the device.
+  final RoomPresets presets = RoomPresets();
+
+  /// A preset of [members] at the volumes they have now in [g].
+  RoomPreset presetOf(String name, SonosGroup g, Iterable<String> members) {
+    final byUuid = {for (final s in allSpeakers) s.uuid: s};
+    final volumes = {for (final x in groups) ...stateOf(x).volumes};
+    final order = [
+      g.coordinatorUuid,
+      for (final u in members)
+        if (u != g.coordinatorUuid) u,
+    ];
+    return RoomPreset(
+      name: name,
+      rooms: [
+        for (final u in order)
+          if (byUuid[u] case final sp? when members.contains(u))
+            PresetRoom(uuid: u, name: sp.name, volume: volumes[u]),
+      ],
+    );
+  }
+
+  /// Groups the rooms of [p] and sets their volumes. Rooms that are offline
+  /// are skipped. Returns false (and sets [error]) when none are here.
+  Future<bool> applyPreset(RoomPreset p) async {
+    final byUuid = {for (final s in allSpeakers) s.uuid: s};
+    final here = [
+      for (final r in p.rooms)
+        if (byUuid.containsKey(r.uuid)) r,
+    ];
+    if (here.isEmpty) {
+      error = 'None of the rooms of ${p.name} are on this network.';
+      notifyListeners();
+      return false;
+    }
+    final uuids = here.map((r) => r.uuid).toSet();
+
+    // Lead with a group that already plays, so the music carries on.
+    SonosGroup? lead() {
+      final mine = [
+        for (final g in groups)
+          if (uuids.contains(g.coordinatorUuid)) g,
+      ];
+      if (mine.isEmpty) return null;
+      return mine
+              .where((g) => stateOf(g).playState == PlayState.playing)
+              .firstOrNull ??
+          mine.where((g) => g.coordinatorUuid == here.first.uuid).firstOrNull ??
+          mine.first;
+    }
+
+    var g = lead();
+    if (g == null) {
+      await leaveGroup(byUuid[here.first.uuid]!);
+      g = lead();
+      if (g == null) return false;
+    }
+    if (!g.members.map((m) => m.uuid).toSet().containsAll(uuids) ||
+        g.members.length != uuids.length) {
+      await setGroupMembers(g, uuids);
+    }
+    final id = g.coordinatorUuid;
+    final now = groups.where((x) => x.coordinatorUuid == id).firstOrNull ?? g;
+    for (final r in here) {
+      final v = r.volume;
+      if (v == null) continue;
+      final sp =
+          now.members.where((m) => m.uuid == r.uuid).firstOrNull ??
+          byUuid[r.uuid]!;
+      setSpeakerVolume(now, sp, v);
+    }
+    return true;
   }
 
   // ---------------- Grouping ----------------

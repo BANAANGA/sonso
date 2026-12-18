@@ -234,6 +234,51 @@ class SonosApi {
     'NewPlayMode': playModeName(shuffle: shuffle, repeat: repeat),
   });
 
+  // ---------------- Sleep timer & crossfade (send to the coordinator) -------
+
+  /// Time left on the sleep timer; null when it is off.
+  static Future<Duration?> getSleepTimer(String ip) async {
+    final out = await soapCall(
+      ip,
+      SonosService.avTransport,
+      'GetRemainingSleepTimerDuration',
+      {'InstanceID': 0},
+    );
+    final left = parseClock(out['RemainingSleepTimerDuration']);
+    return left == null || left == Duration.zero ? null : left;
+  }
+
+  /// Stops playback after [after]; null switches the timer off. The speaker
+  /// keeps the timer, so it runs on with Sonso closed.
+  static Future<void> setSleepTimer(String ip, Duration? after) =>
+      soapCall(ip, SonosService.avTransport, 'ConfigureSleepTimer', {
+        'InstanceID': 0,
+        'NewSleepTimerDuration': after == null ? '' : sleepClock(after),
+      });
+
+  /// "01:30:00": Sonos wants two digits for the hours here.
+  static String sleepClock(Duration d) =>
+      '${d.inHours.clamp(0, 23).toString().padLeft(2, '0')}:'
+      '${(d.inMinutes % 60).toString().padLeft(2, '0')}:'
+      '${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  static Future<bool> getCrossfade(String ip) async {
+    final out = await soapCall(
+      ip,
+      SonosService.avTransport,
+      'GetCrossfadeMode',
+      {'InstanceID': 0},
+    );
+    return out['CrossfadeMode'] == '1';
+  }
+
+  static Future<void> setCrossfade(String ip, bool on) => soapCall(
+    ip,
+    SonosService.avTransport,
+    'SetCrossfadeMode',
+    {'InstanceID': 0, 'CrossfadeMode': on ? 1 : 0},
+  );
+
   /// TV and line-in report no track details, only their address.
   static TrackInfo? parseTrack(String uri, String didl, String ip) {
     if (uri.startsWith('x-sonos-htastream:')) {

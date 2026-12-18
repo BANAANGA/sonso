@@ -1,0 +1,1 @@
+Sleep timer and crossfade, room presets, and on Android playback controls in the notification, on the lock screen and in a home screen widget

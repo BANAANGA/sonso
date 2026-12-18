@@ -141,11 +141,18 @@ the GTK 3 runtime, which most desktops have.
   per-speaker volume and mute.
 - **Grouping**: choose which rooms play together, or use the **Group all /
   Ungroup all** button in every theme.
+- **Room presets**: save rooms with their volumes (say "Dinner": kitchen and
+  living room at 20) and group them again with one tap.
+- **Sleep timer and crossfade** (Sound & settings): stop the music after 15
+  minutes to 2 hours; the speaker keeps the timer, so Sonso can be closed.
 - **Mute and equal volume**: a mute button for the selected room or group in
   every theme, and a button that gives every speaker in a group the same
   volume.
 - **Android volume buttons**: while Sonso is open, the phone's side buttons
   change the volume of the selected room (turn it off in Settings → Phone).
+- **Android notification, lock screen and widget**: play, pause and skip with
+  the cover and title, also with Sonso closed, plus a home screen widget
+  (Sonos speakers).
 - **Sound**: bass, treble and loudness; for soundbars TV audio, night mode,
   speech enhancement and lip-sync delay; sub on/off and level.
 - **Music**: your Spotify playlists and albums (last played first), Spotify
