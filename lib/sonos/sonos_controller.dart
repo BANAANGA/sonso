@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../settings/room_presets.dart';
+import '../share/phone_audio.dart';
 
 import 'discovery.dart';
 import 'models.dart';
@@ -1009,6 +1010,51 @@ class SonosController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  // ---------------- This phone's sound ----------------
+
+  /// Android: plays the phone's own sound on a speaker; main starts it.
+  final PhoneAudio phoneAudio = PhoneAudio();
+
+  /// Plays this phone's sound on [g]. Returns an error message, or null when
+  /// it plays.
+  Future<String?> playPhone(SonosGroup g) async {
+    if (!isSonos(g)) return _notSonos(g);
+    final phone = phoneAudio;
+    try {
+      if (phone.on) await stopPhone();
+      final url = await phone.start(
+        speakerIp: g.coordinator.ip,
+        room: g.label,
+        coordinatorUuid: g.coordinatorUuid,
+      );
+      final ok = await _start(
+        g,
+        () => SonosApi.playStream(g.coordinator.ip, url, 'This phone'),
+      );
+      if (!ok) {
+        await phone.stop();
+        return error;
+      }
+      return null;
+    } on PhoneAudioError catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Stops playing the phone's sound, and the speaker that played it.
+  Future<void> stopPhone() async {
+    final phone = phoneAudio;
+    final lead = phone.coordinatorUuid;
+    await phone.stop();
+    final g = groups.where((g) => g.coordinatorUuid == lead).firstOrNull;
+    if (g == null) return;
+    stateOf(g).playState = PlayState.stopped;
+    notifyListeners();
+    try {
+      await SonosApi.stop(g.coordinator.ip);
+    } catch (_) {}
   }
 
   // ---------------- Room presets ----------------

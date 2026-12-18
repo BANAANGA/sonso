@@ -234,6 +234,32 @@ class SonosApi {
     'NewPlayMode': playModeName(shuffle: shuffle, repeat: repeat),
   });
 
+  // ---------------- Live streams ----------------
+
+  /// The speaker plays [url], a live WAV stream such as this phone's sound.
+  static Future<void> playStream(String ip, String url, String title) async {
+    await soapCall(ip, SonosService.avTransport, 'SetAVTransportURI', {
+      'InstanceID': 0,
+      'CurrentURI': url,
+      'CurrentURIMetaData': streamMetadata(url, title),
+    });
+    await play(ip);
+  }
+
+  static String streamMetadata(String url, String title) =>
+      '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" '
+      'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" '
+      'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" '
+      'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
+      '<item id="sonso-phone" parentID="0" restricted="true">'
+      '<dc:title>${xmlEscape(title)}</dc:title>'
+      '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>'
+      '<res protocolInfo="http-get:*:audio/wav:*">${xmlEscape(url)}</res>'
+      '</item></DIDL-Lite>';
+
+  static Future<void> stop(String ip) =>
+      soapCall(ip, SonosService.avTransport, 'Stop', {'InstanceID': 0});
+
   // ---------------- Sleep timer & crossfade (send to the coordinator) -------
 
   /// Time left on the sleep timer; null when it is off.

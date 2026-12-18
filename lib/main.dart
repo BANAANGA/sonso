@@ -50,6 +50,7 @@ class _SonsoAppState extends State<SonsoApp> {
     super.initState();
     controller.start();
     controller.presets.load();
+    controller.phoneAudio.init();
     settings.addListener(_syncSettings);
     controller.addListener(_syncVolumeKeys);
     settings.addListener(_syncVolumeKeys);

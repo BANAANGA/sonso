@@ -150,6 +150,11 @@ the GTK 3 runtime, which most desktops have.
   volume.
 - **Android volume buttons**: while Sonso is open, the phone's side buttons
   change the volume of the selected room (turn it off in Settings → Phone).
+- **Play this phone** (Android 10+): the sound of any app on the phone, such
+  as YouTube or a podcast app, plays on a Sonos speaker, a few seconds late.
+  Android asks to allow recording for this; Sonso never uses the microphone,
+  and the stream stays on your network. Some apps, such as Netflix, don't
+  allow it.
 - **Android notification, lock screen and widget**: play, pause and skip with
   the cover and title, also with Sonso closed, plus a home screen widget
   (Sonos speakers).

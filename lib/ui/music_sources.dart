@@ -44,6 +44,7 @@ enum MusicSource {
   sonosPlaylists,
   library,
   say,
+  phone,
 }
 
 extension on MusicSource {
@@ -57,6 +58,7 @@ extension on MusicSource {
     MusicSource.say => 'Say a message',
     MusicSource.sonosPlaylists => 'Sonos playlists',
     MusicSource.library => 'Music library',
+    MusicSource.phone => 'This phone',
   };
   IconData get icon => switch (this) {
     MusicSource.favorites => Icons.star_outline,
@@ -68,6 +70,7 @@ extension on MusicSource {
     MusicSource.say => Icons.record_voice_over,
     MusicSource.sonosPlaylists => Icons.playlist_play,
     MusicSource.library => Icons.library_music_outlined,
+    MusicSource.phone => Icons.phone_android,
   };
 }
 
@@ -127,6 +130,7 @@ class _MusicSourcesState extends State<MusicSources> {
             if (switch (s) {
               MusicSource.favorites => widget.controller.showFavorites,
               MusicSource.link => widget.controller.showLinkPaste,
+              MusicSource.phone => widget.controller.phoneAudio.supported,
               MusicSource.radio ||
               MusicSource.say ||
               MusicSource.sonosPlaylists ||
@@ -187,6 +191,8 @@ class _MusicSourcesState extends State<MusicSources> {
     switch (s) {
       case MusicSource.say:
         return SpeakView(controller: c, group: widget.group);
+      case MusicSource.phone:
+        return PhoneAudioView(controller: c, group: widget.group);
       case MusicSource.radio:
         return RadioSearchView(controller: c, group: widget.group);
       case MusicSource.sonosPlaylists:

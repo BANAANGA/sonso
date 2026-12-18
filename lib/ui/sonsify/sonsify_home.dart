@@ -714,6 +714,7 @@ enum _Shelf {
   sonosPlaylists,
   library,
   say,
+  phone,
 }
 
 class _LibraryTab extends StatefulWidget {
@@ -797,6 +798,8 @@ class _LibraryTabState extends State<_LibraryTab> {
                     (_Shelf.sonosPlaylists, 'Sonos playlists'),
                     (_Shelf.library, 'Music library'),
                     (_Shelf.say, 'Say'),
+                    if (widget.controller.phoneAudio.supported)
+                      (_Shelf.phone, 'This phone'),
                   ])
                     ChoiceChip(
                       label: Text(label),
@@ -810,6 +813,10 @@ class _LibraryTabState extends State<_LibraryTab> {
             Expanded(
               child: switch (_shelf) {
                 _Shelf.say => SpeakView(
+                  controller: widget.controller,
+                  group: widget.group,
+                ),
+                _Shelf.phone => PhoneAudioView(
                   controller: widget.controller,
                   group: widget.group,
                 ),

@@ -372,3 +372,116 @@ class _SpeakViewState extends State<SpeakView> {
     );
   }
 }
+
+/// Android: plays this phone's own sound (YouTube, podcasts, any app) on
+/// [group].
+class PhoneAudioView extends StatefulWidget {
+  const PhoneAudioView({
+    super.key,
+    required this.controller,
+    required this.group,
+  });
+  final SonosController controller;
+  final SonosGroup Function() group;
+
+  @override
+  State<PhoneAudioView> createState() => _PhoneAudioViewState();
+}
+
+class _PhoneAudioViewState extends State<PhoneAudioView> {
+  String? _message;
+
+  Future<void> _start() async {
+    setState(() => _message = null);
+    final err = await widget.controller.playPhone(widget.group());
+    if (mounted) setState(() => _message = err);
+  }
+
+  Future<void> _stop() async {
+    setState(() => _message = null);
+    await widget.controller.stopPhone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final phone = widget.controller.phoneAudio;
+    return ListenableBuilder(
+      listenable: phone,
+      builder: (context, _) {
+        final g = widget.group();
+        final here = phone.on && phone.coordinatorUuid == g.coordinatorUuid;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Icon(
+              Icons.phone_android,
+              size: 48,
+              color: here ? theme.colorScheme.primary : theme.hintColor,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              here
+                  ? 'This phone plays on ${phone.room}'
+                  : 'Play this phone on ${g.label}',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The sound of apps on this phone, such as YouTube or a podcast '
+              'app, plays on the speaker. It runs a few seconds behind, so '
+              'it suits music better than video. Some apps, such as Netflix, '
+              "don't allow it. Turn the phone's own volume down: the speaker "
+              'still gets the full sound.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (!phone.supported)
+              const Text(
+                'This needs Android 10 or newer.',
+                textAlign: TextAlign.center,
+              )
+            else if (here)
+              FilledButton.tonalIcon(
+                onPressed: _stop,
+                icon: const Icon(Icons.stop),
+                label: const Text('Stop'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: phone.starting ? null : _start,
+                icon: const Icon(Icons.play_arrow),
+                label: Text(
+                  phone.on ? 'Play here instead of ${phone.room}' : 'Start',
+                ),
+              ),
+            if (phone.supported && !phone.on) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Android asks to allow recording: Sonso takes the sound '
+                'apps play and sends it to the speaker over Wi-Fi. It never '
+                'uses the microphone and nothing leaves your network.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (_message != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _message!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}

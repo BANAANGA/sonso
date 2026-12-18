@@ -47,8 +47,9 @@ class MusicPage extends StatelessWidget {
       );
     }
     final fav = controller.showFavorites;
+    final phone = controller.phoneAudio.supported;
     return DefaultTabController(
-      length: fav ? 6 : 5,
+      length: 5 + (fav ? 1 : 0) + (phone ? 1 : 0),
       child: Scaffold(
         appBar: AppBar(
           title: title,
@@ -68,6 +69,8 @@ class MusicPage extends StatelessWidget {
                 text: 'Library',
               ),
               const Tab(icon: Icon(Icons.record_voice_over), text: 'Say'),
+              if (phone)
+                const Tab(icon: Icon(Icons.phone_android), text: 'This phone'),
             ],
           ),
         ),
@@ -87,6 +90,8 @@ class MusicPage extends StatelessWidget {
               rootId: 'A:',
             ),
             SpeakView(controller: controller, group: () => group),
+            if (phone)
+              PhoneAudioView(controller: controller, group: () => group),
           ],
         ),
       ),

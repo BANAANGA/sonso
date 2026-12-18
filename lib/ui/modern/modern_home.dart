@@ -7,6 +7,7 @@ import '../../spotify/spotify_api.dart';
 import '../../spotify/spotify_auth.dart';
 import '../group_sheet.dart';
 import '../home_page.dart';
+import '../more_sources.dart';
 import '../music_page.dart';
 import '../music_sources.dart';
 import '../music_widgets.dart';
@@ -226,6 +227,17 @@ class _ModernHomeState extends State<ModernHome> {
                       ],
                     ),
                   ),
+                  if (c.phoneAudio.supported)
+                    ListTile(
+                      leading: const Icon(Icons.phone_android),
+                      title: const Text('Play this phone'),
+                      subtitle: const Text('The sound of any app'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _openLibrary(
+                        'This phone',
+                        PhoneAudioView(controller: c, group: _group),
+                      ),
+                    ),
                   if (c.favorites.isNotEmpty) ...[
                     _Section(
                       'Sonos Favorites',

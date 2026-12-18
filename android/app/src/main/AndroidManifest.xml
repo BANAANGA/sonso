@@ -4,6 +4,12 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <!-- The playback notification (what plays, with play, pause and skip). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Playing the phone's sound on a speaker: Android counts recording what
+         other apps play as recording audio. The microphone is never used. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Sonso"
         android:usesCleartextTraffic="true"
@@ -46,6 +52,9 @@
             <!-- The app_links package handles links, not Flutter's router. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
+        <!-- Plays the phone's sound on a speaker. -->
+        <service android:name=".PhoneAudioService" android:exported="false"
+            android:foregroundServiceType="mediaProjection"/>
         <!-- Buttons of the playback notification and the widget. -->
         <receiver android:name=".ControlReceiver" android:exported="false"/>
         <!-- Home screen widget: what plays, with play, pause and skip. -->
